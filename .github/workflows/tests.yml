@@ -24,3 +24,11 @@ jobs:
           node-version: "22"
       - run: python -m unittest -v
       - run: node --test tests/interfaz.test.js
+      - name: Abrir la Agenda en Mac
+        if: runner.os == 'macOS'
+        run: |
+          export AGENDA_HOME="$(mktemp -d)"
+          python Agenda.pyw
+          curl -fsS http://127.0.0.1:8765/api/ping
+          curl -fsS http://127.0.0.1:8765/ | grep -q "<title>Agenda"
+          python server.py --open | grep "ya estaba abierta"

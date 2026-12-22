@@ -3,7 +3,7 @@ import re
 import zlib
 from pathlib import Path
 
-from .state import fold, subjects
+from .state import fold, nfc, subjects
 from .files import decode
 from .tasks import block_end, children, parse_task
 
@@ -29,7 +29,7 @@ def note(path, sig):
                 t.update({"subs": subs, "notes": notes, "block": block, "simple": simple})
             tasks.append(t)
             inside = max(inside, block_end(lines, i))
-    text = "\n".join(lines)
+    text = nfc("\n".join(lines))
     hit = {"sig": sig, "tasks": tasks, "text": text, "plain": fold(text),
            "questions": len(TESTQ_RE.findall(text)) if "[!success]" in text else 0,
            "cards": len(flashcards(text)) if " :: " in text else 0}

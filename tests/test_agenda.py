@@ -5,12 +5,14 @@ import shutil
 import socket
 import tempfile
 import threading
+import unicodedata
 import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date, timedelta
 from pathlib import Path
+from unittest import mock
 
 TMP = Path(tempfile.mkdtemp(prefix="agenda-test-"))
 os.environ["AGENDA_HOME"] = str(TMP / "home")
@@ -102,6 +104,57 @@ class Tasks(Base):
                     {"text": "a", "start": iso(3), "due": iso(1)}, {"text": "a", "repeat": "every week"}, {"text": "a", "subs": [{"text": f"x 📅 {iso(1)}"}]}):
             self.assertEqual(self.call("/api/add", bad)[0], 409, bad)
         self.assertEqual(self.snap(), s0)
+
+    def test_names_with_split_accents(self):
+        """El Finder de Mac puede guardar «á» como a + tilde: la asignatura y sus ficheros se reconocen igual."""
+        nfd = lambda t: unicodedata.normalize("NFD", t)
+        folder = self.vault / nfd("Química Analítica")
+        folder.mkdir()
+        (folder / nfd("Química Analítica.md")).write_text(nfd("# Química Analítica\n\nVolumetrías ácidas\n"), encoding="utf-8")
+        (folder / nfd("Tema 1 - Ácidos.pdf")).write_bytes(b"%PDF")
+        old = state.CFG["subjects"]
+        try:
+            self.ok("/api/settings", {"subjects": [*old, {"name": nfd("Química Analítica")}]})
+            sid = self.data()["subjects"][-1]["id"]
+            files = self.ok(f"/api/subject?id={sid}")["files"]
+            self.assertEqual([f["name"] for f in files], ["Tema 1 - Ácidos.pdf"])
+            self.assertIn("Volumetrías ácidas", [r["snippet"] for r in self.ok("/api/search?q=volumetrias")["results"]])
+            self.ok("/api/add", {"text": nfd("Analítica: repasar química analítica"), "due": iso(3)})
+            self.assertEqual([t["subject"] for t in self.data()["tasks"] if "repasar qu" in t["text"]], [sid])
+            with mock.patch("agenda.setup.launch") as go:
+                self.ok("/api/open", {"file": files[0]["file"]})
+                self.assertTrue(go.call_args[0][0].is_file())
+                for bad in ("../home/config.json", "no-existe.pdf"):
+                    self.assertEqual(self.call("/api/open", {"file": bad})[0], 409)
+        finally:
+            state.save({"subjects": old})
+            shutil.rmtree(folder)
+
+    def test_pasted_folder_paths(self):
+        from agenda.setup import check_vault
+        folder = TMP / "Mis apuntes"
+        folder.mkdir(exist_ok=True)
+        want = str(folder.resolve())
+        self.assertEqual({check_vault(x) for x in (f"{folder}", f" '{folder}' ", f'"{folder}"')}, {want})
+        if os.name != "nt":
+            self.assertEqual({check_vault(str(folder).replace(" ", "\\ ")), check_vault(folder.as_uri())}, {want})
+        for bad in ("", None, "Mis apuntes"):
+            self.assertRaises(ValueError, check_vault, bad)
+
+    @unittest.skipIf(os.name == "nt", "permisos de Mac y Linux")
+    def test_notes_keep_their_permissions(self):
+        self.ok("/api/add", {"text": "Uno"})
+        inbox = self.vault / state.CFG["inbox_file"]
+        inbox.chmod(0o664)
+        self.ok("/api/add", {"text": "Dos"})
+        self.assertEqual(inbox.stat().st_mode & 0o777, 0o664)
+
+    def test_opening_twice(self):
+        """Con la Agenda ya abierta, --open enseña la que hay en vez de fallar por el puerto."""
+        with mock.patch.dict(state.CFG, {"port": self.srv.server_port}), mock.patch("sys.argv", ["server.py", "--open"]), \
+                mock.patch("webbrowser.open") as go, mock.patch("builtins.print"):
+            web.main()
+        go.assert_called_once()
 
     def test_rejects_half_typed_year(self):
         code, out = self.call("/api/add", {"text": "Analítica final", "due": "0002-01-15"})

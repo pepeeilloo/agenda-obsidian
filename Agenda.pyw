@@ -1,4 +1,4 @@
-"""Abre la Agenda en Windows: arranca el servidor en segundo plano (si no está ya) y abre su ventana."""
+"""Abre la Agenda con doble clic: arranca el servidor en segundo plano (si no está ya) y abre su ventana."""
 import json
 import os
 import subprocess
@@ -12,9 +12,12 @@ HOME = Path(os.environ.get("AGENDA_HOME") or HERE)
 
 
 def error(msg):
-    import ctypes
-    ctypes.windll.user32.MessageBoxW(None, msg, "Agenda", 0x10)
-    sys.exit(1)
+    if os.name == "nt":
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, msg, "Agenda", 0x10)
+    elif sys.platform == "darwin":
+        subprocess.run(["osascript", "-e", "on run a", "-e", 'display alert "Agenda" message (item 1 of a)', "-e", "end run", msg])
+    sys.exit(msg)
 
 
 try:
@@ -35,8 +38,10 @@ def alive():
 
 
 if not alive():
-    flags = 0x08000000 | 0x00000008  # CREATE_NO_WINDOW | DETACHED_PROCESS
-    subprocess.Popen([sys.executable, str(HERE / "server.py")], cwd=HERE, creationflags=flags, close_fds=True)
+    # CREATE_NO_WINDOW | DETACHED_PROCESS en Windows; sesión propia en Mac y Linux
+    alone = {"creationflags": 0x08000000 | 0x00000008} if os.name == "nt" else {"start_new_session": True}
+    subprocess.Popen([sys.executable, str(HERE / "server.py")], cwd=HERE, close_fds=True, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **alone)
     for _ in range(40):
         time.sleep(0.2)
         if alive():
@@ -55,7 +60,7 @@ candidates = [
     os.path.join(local, r"Google\Chrome\Application\chrome.exe"),
 ]
 for exe in candidates:
-    if os.path.exists(exe):
+    if os.name == "nt" and os.path.exists(exe):
         subprocess.Popen([exe, f"--app={URL}", "--start-maximized"])
         break
 else:

@@ -1,5 +1,16 @@
 # Cambios
 
+## 2.1.2
+
+Repaso para Mac:
+
+- Corregido: las carpetas y notas con tilde creadas en el Finder no siempre se reconocían.
+- Corregido: abrir la Agenda cuando ya estaba abierta daba error. Ahora enseña la que hay.
+- `Agenda.pyw` también funciona en Mac y Linux.
+- Sin Obsidian, las notas y los PDF se abren con el programa del ordenador.
+- La ruta de la carpeta vale tal como la copia el Finder o la Terminal, y si falta permiso para entrar, lo dice.
+- Los atajos salen con ⌘.
+
 ## 2.1.1
 
 - Corregido: al teclear una fecha a mano, la tarea se guardaba en el año 2 y no salía en su día.

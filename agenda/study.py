@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from . import state as S
-from .state import HOME, fold, subjects
+from .state import HOME, fold, nfc, subjects
 from .files import Tx, append_item, atomic_write, decode, encode, front, list_files, read_lines, rel, safe_path
 from .notes import TESTQ_RE, flashcards, note, subject_of
 
@@ -20,8 +20,8 @@ def read_test(file):
     p = safe_path(file)
     if not p.exists():
         raise LookupError("No encuentro ese test")
-    questions, exam = parse_questions("\n".join(decode(p.read_bytes())[0]))
-    return {"name": p.stem, "file": file, "exam": exam, "questions": questions}
+    questions, exam = parse_questions(nfc("\n".join(decode(p.read_bytes())[0])))
+    return {"name": nfc(p.stem), "file": file, "exam": exam, "questions": questions}
 
 
 def parse_questions(text):
@@ -106,7 +106,7 @@ def write_log(data):
     now = datetime.now()
     stamp = f"- {now:%Y-%m-%d %H:%M} · "
     if data.get("type") == "test":
-        name = Path(data["file"]).stem
+        name = nfc(Path(data["file"]).stem)
         ok, n = int(data["ok"]), int(data["n"])
         failed = sorted({int(x) for x in data.get("failed", [])})
         if not 0 <= ok <= n or not n:

@@ -4,7 +4,9 @@ import mimetypes
 import sys
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 from urllib.parse import parse_qs, urlparse
 
 from . import state as S
@@ -14,7 +16,7 @@ from .files import list_backups, list_files, restore, undo
 from .habits import set_habits, toggle_habit
 from .ics import export, parse
 from .journal import add_idea, close_day, ensure_daily
-from .setup import find_vaults, first_run, save_settings
+from .setup import NO_ACCESS, find_vaults, first_run, open_file, save_settings
 from .study import new_test, read_test, review, save_cards, save_grades, save_transcript, set_grade, write_log
 from .tasks import (add_many, add_task, delete_many, delete_task, done_many, duplicate_task, move_many, reschedule,
                     toggle_task, update_task)
@@ -70,6 +72,7 @@ ACTIONS = {
     "/api/cards": save_cards,
     "/api/idea": add_idea,
     "/api/close": close_day,
+    "/api/open": open_file,
 }
 MAX_BODY = 5_000_000
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
@@ -212,6 +215,9 @@ class Handler(BaseHTTPRequestHandler):
             self._send(409, {"error": f"Falta un dato: {e.args[0]}"})
         except FileNotFoundError:
             self._send(409, {"error": "No encuentro esa nota. ¿La has movido o cambiado de nombre?"})
+        except PermissionError as e:
+            log(f"sin permiso: {e}")
+            self._send(409, {"error": NO_ACCESS})
         except (LookupError, ValueError, TypeError) as e:
             self._send(409, {"error": str(e)})
         except Exception as e:  # noqa: BLE001
@@ -222,20 +228,38 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     request_queue_size = 128           # la ventana pide más de 20 ficheros a la vez; con los 5 de serie, Windows rechaza alguno
 
+    def server_bind(self):
+        TCPServer.server_bind(self)    # sin buscar el nombre del equipo, que en algunos Mac tarda varios segundos
+        self.server_name, self.server_port = self.server_address[:2]
+
     def handle_error(self, request, client_address):
         if not isinstance(sys.exc_info()[1], ConnectionError):      # la ventana se cerró a medias: no es un fallo
             super().handle_error(request, client_address)
 
 
+def running(url):
+    """¿Ya hay una Agenda abierta en ese puerto?"""
+    try:
+        with urllib.request.urlopen(url + "api/ping", timeout=1) as r:
+            return json.load(r).get("app") == "agenda"
+    except (OSError, ValueError):
+        return False
+
+
 def main():
     port = int(S.CFG["port"])
+    url = f"http://127.0.0.1:{port}/"
+    if "--open" in sys.argv and running(url):
+        import webbrowser
+        print(f"La Agenda ya estaba abierta en {url}")
+        webbrowser.open(url)
+        return
     try:
         srv = Server(("127.0.0.1", port), Handler)
     except OSError as e:
         log(f"No puedo usar el puerto {port}: {e}")
         sys.exit(f"No puedo usar el puerto {port}. Cambia \"port\" en config.json.")
     srv.daemon_threads = True
-    url = f"http://127.0.0.1:{port}/"
     log(f"servidor en {url} (vault: {S.VAULT or 'sin elegir'})")
     if "--keep-alive" not in sys.argv:
         threading.Thread(target=watchdog, args=(srv,), daemon=True).start()

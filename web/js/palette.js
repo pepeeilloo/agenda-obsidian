@@ -20,7 +20,7 @@ async function palette(){
     L = dated ? [create, ...head] : [...head, create, idea]; drawPal(L, 0);
     await new Promise(r => setTimeout(r, 110)); if (n !== P.n) return;
     try { const r = await api("/api/search?q=" + encodeURIComponent(q)); if (n !== P.n) return;
-      const fs = r.results.map(f => ({ic:f.kind === "pdf" ? "pdf" : "note", t:f.name, s:f.snippet || f.file.split("/").slice(0,-1).join(" / "), go:() => { location.href = fileURL(f); }}));
+      const fs = r.results.map(f => ({ic:f.kind === "pdf" ? "pdf" : "note", t:f.name, s:f.snippet || f.file.split("/").slice(0,-1).join(" / "), go:() => { openURL(fileURL(f)); }}));
       L = dated ? [create, ...head, ...fs] : [...head, ...fs, create, idea]; } catch {}
   }
   drawPal(L, P.sel < L.length && w.length ? P.sel : 0);

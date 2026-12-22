@@ -41,6 +41,14 @@ function friendlyDate(s){
   if (n > 1 && n < 7) return DIAS[d.getDay()];
   return `${DIAS[d.getDay()].slice(0,3)} ${d.getDate()} ${MESES[d.getMonth()].slice(0,3)}`;
 }
+const IS_MAC = /Mac/.test(navigator.platform);
+// Abre una nota o un PDF en Obsidian; si esta carpeta no es un vault de Obsidian, con el programa del sistema
+function openURL(url){
+  if (DATA.obsidian) { location.href = url; return; }
+  const f = new URL(url).searchParams.get("file");
+  api("/api/open", {file: /\.(pdf|md)$/i.test(f) ? f : f + ".md"}).catch(e => toast(e.message, false));
+}
+document.addEventListener("click", e => { const a = e.target.closest?.('a[href^="obsidian:"]'); if (a && !DATA.obsidian){ e.preventDefault(); openURL(a.href); } });
 function obsidianURL(file){
   return `obsidian://open?vault=${encodeURIComponent(DATA.vaultName)}&file=${encodeURIComponent(file.replace(/\.md$/,""))}`;
 }

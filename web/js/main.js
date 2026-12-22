@@ -21,6 +21,7 @@ function shift(n){
 }
 
 /* ---------- botones y atajos ---------- */
+if (IS_MAC){ document.querySelectorAll("kbd").forEach(x => x.textContent = x.textContent.replace("Ctrl", "⌘")); $("#findBtn").title = "Buscar en todo (⌘K)"; }
 VIEWS.forEach(([v,l,k]) => { const b = make(`<button data-v="${v}" title="${l} (${k})">${l}</button>`); b.onclick = () => setView(v); $("#tabs").appendChild(b); });
 $("#prev").innerHTML = icon("left"); $("#next").innerHTML = icon("right"); $("#moreBtn").innerHTML = icon("menu"); $("#findBtn").prepend(make(icon("search"))); $("#newBtn").prepend(make(icon("plus")));
 ["#edClose","#dayClose","#helpClose"].forEach(s => $(s).innerHTML = icon("x"));
@@ -31,7 +32,7 @@ $("#prev").onclick = () => shift(-1); $("#next").onclick = () => shift(1);
 $("#goToday").onclick = () => { cursor = new Date(); render(); };
 function theme(v){ store.set("agenda.theme", v); v === "auto" ? delete document.documentElement.dataset.theme : document.documentElement.dataset.theme = v; }
 theme(store.get("agenda.theme","auto"));
-function nextTheme(){ const o = ["auto","light","dark"], v = o[(o.indexOf(store.get("agenda.theme","auto"))+1)%3]; theme(v); toast({auto:"Tema: como Windows", light:"Tema: claro", dark:"Tema: oscuro"}[v], false); }
+function nextTheme(){ const o = ["auto","light","dark"], v = o[(o.indexOf(store.get("agenda.theme","auto"))+1)%3]; theme(v); toast({auto:"Tema: como el sistema", light:"Tema: claro", dark:"Tema: oscuro"}[v], false); }
 $("#moreBtn").onclick = () => { const b = $("#moreBtn").getBoundingClientRect(); openMenu(moreItems(), {x:b.right - 280, y:b.bottom + 6}); };
 function openHelp(){
   const p = "Notification" in window ? Notification.permission : "denied";
@@ -62,4 +63,5 @@ let minute = nowMin();
 setInterval(() => { if (F) tickFocus(); tickQuiz(); if (minute !== nowMin()){ minute = nowMin(); if (DATA.setup) return; remind(); if (view === "hoy" && !menuEl && !document.querySelector("dialog[open]")) render(); } }, 500);
 window.addEventListener("focus", load);
 let resizeT; window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(render, 120); });
+window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });      // Safari, al volver atrás, enseña la página congelada
 window.addEventListener("pagehide", () => navigator.sendBeacon("/api/bye", "bye"));   // al cerrar la ventana, el servidor se apaga

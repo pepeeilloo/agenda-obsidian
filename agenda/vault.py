@@ -9,6 +9,7 @@ from .files import UNDO, list_files, rel
 from .habits import read_habits
 from .study import note_subject, read_grades, read_log, read_transcript, review_summary
 from .notes import CACHE, note, subject_of
+from .setup import in_obsidian
 from .journal import DAILY_RE, closing, read_rewinds
 
 
@@ -53,7 +54,7 @@ def scan_vault():
         del CACHE[gone]
     tests.sort(key=lambda x: x["name"])
     cfg = S.CFG
-    return {"tasks": tasks, "dailies": dailies, "vaultName": S.VAULT.name,
+    return {"tasks": tasks, "dailies": dailies, "vaultName": S.VAULT.name, "obsidian": in_obsidian(),
             "today": date.today().isoformat(), "canUndo": bool(UNDO), "rev": revision(files),
             "tests": tests, "decks": decks, "log": read_log(), "grades": read_grades(), "transcript": read_transcript(), "habits": read_habits(),
             "closings": closings, "rewinds": read_rewinds(),

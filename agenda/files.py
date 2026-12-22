@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from . import state as S
-from .state import HOME, log
+from .state import HOME, log, nfc
 
 SKIP_DIRS = {"node_modules", "__pycache__", "site-packages", "venv", "env", "dist", "build"}
 KEEP_DAYS = 14
@@ -31,7 +31,7 @@ def list_files(folder=None):
                                 stack.append(e.path)
                         elif not e.name.startswith("."):
                             st = e.stat()
-                            out.append((e.path, e.name, st.st_mtime_ns, st.st_size))
+                            out.append((e.path, nfc(e.name), st.st_mtime_ns, st.st_size))
                     except OSError:
                         continue
         except OSError:
@@ -132,6 +132,10 @@ def atomic_write(p, data):
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
+        if p.exists():
+            shutil.copymode(p, tmp)      # si no, en Mac y Linux la nota quedaría con otros permisos
+        else:
+            os.chmod(tmp, 0o644)
         os.replace(tmp, p)
     except OSError:
         os.unlink(tmp)

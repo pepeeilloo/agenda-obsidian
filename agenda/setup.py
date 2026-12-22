@@ -2,13 +2,19 @@
 import json
 import os
 import re
+import subprocess
+import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 from . import state as S
-from .state import HOME, PALETTE, fold, slug
+from .files import rel
+from .state import HOME, PALETTE, fold, nfc, slug
 
 TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+NO_ACCESS = ("El ordenador no me deja entrar en esa carpeta. En Mac: Ajustes del Sistema, Privacidad y seguridad, "
+             "Archivos y carpetas, y da permiso a Python o a Terminal")
 
 
 def find_vaults():
@@ -31,7 +37,7 @@ def clean_subjects(items):
     old = {x.get("id") or slug(x["name"]): x for x in S.CFG["subjects"]}
     out, used = [], set()
     for x in items:
-        name = re.sub(r"\s+", " ", str(x.get("name") or "")).strip()[:60]
+        name = nfc(re.sub(r"\s+", " ", str(x.get("name") or ""))).strip()[:60]
         if not name:
             continue
         sid = x.get("id") or slug(name)
@@ -93,10 +99,41 @@ def save_settings(data):
 
 
 def check_vault(path):
-    p = Path(str(path).strip().strip('"')).expanduser()
+    text = str(path or "").strip().strip("\"'").strip()
+    if text.startswith("file://"):
+        text = unquote(text[7:])
+    p = Path(text).expanduser()
+    if os.name != "nt" and not p.is_dir():               # arrastrada a la Terminal: /Users/ana/Mis\\ notas
+        p = Path(re.sub(r"\\(.)", r"\1", text)).expanduser()
     if not p.is_absolute() or not p.is_dir():
         raise ValueError("No encuentro esa carpeta")
+    try:
+        os.listdir(p)
+    except PermissionError:
+        raise ValueError(NO_ACCESS) from None
     return str(p.resolve())
+
+
+def in_obsidian():
+    """¿Tiene Obsidian apuntada esta carpeta como vault? Si no, las notas se abren con el programa del sistema."""
+    return any(Path(v).resolve() == S.VAULT for v in find_vaults())
+
+
+def open_file(data):
+    """Abre una nota o un PDF del vault con el programa que tenga el ordenador."""
+    p = (S.VAULT / str(data["file"])).resolve()
+    if S.VAULT not in p.parents or p.suffix.lower() not in (".md", ".pdf") or not p.is_file():
+        raise LookupError("No encuentro ese fichero")
+    launch(p)
+    return {"file": rel(p)}
+
+
+def launch(p):
+    if os.name == "nt":
+        os.startfile(p)
+    else:
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(p)],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def first_run(data):

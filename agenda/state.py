@@ -90,11 +90,16 @@ def save(changes):
 _SUBJ = []
 
 
+def nfc(s):
+    """Letras con su tilde en un solo carácter. En Mac, los nombres de fichero pueden traerla aparte."""
+    return unicodedata.normalize("NFC", s)
+
+
 def fold(s):
-    """Minúsculas y sin acentos, conservando la longitud (para poder recortar el texto original)."""
+    """Minúsculas y sin acentos, con la misma longitud que nfc(s) (para poder recortar el texto original)."""
     if s.isascii():
         return s.lower()
-    out = []
+    s, out = nfc(s), []
     for c in s:
         if ord(c) > 127:
             c = unicodedata.normalize("NFD", c)[0]
@@ -111,10 +116,10 @@ def subjects():
     """Asignaturas con todos sus campos. El orden importa: gana la primera que encaje en un texto."""
     if not _SUBJ and CFG.get("subjects"):
         for i, x in enumerate(CFG["subjects"]):
-            name = x["name"].strip()
+            name = nfc(x["name"].strip())
             short = (x.get("short") or name[:5]).strip()
             words = "|".join(rf"\b{re.escape(fold(w))}\b" for w in dict.fromkeys((name, short)) if w)
-            _SUBJ.append({"id": x.get("id") or slug(name), "name": name, "short": short, "index": x.get("index") or name,
+            _SUBJ.append({"id": x.get("id") or slug(name), "name": name, "short": short, "index": nfc(x.get("index") or name),
                           "color": x.get("color") or PALETTE[i % len(PALETTE)], "match": re.compile(x.get("match") or words)})
     return _SUBJ
 

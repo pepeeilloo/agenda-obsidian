@@ -30,7 +30,7 @@ function taskMenu(t, e){
     !t.done && !isClass(t) && {ic:"view", t:"Pasar al próximo lunes", go:to(mon,"Pasada al lunes")}, !t.done && !isClass(t) && "-",
     {ic:"edit", t:"Editar", go:() => openEditor({task:t})}, {ic:"copy", t:"Duplicar", go:() => act("/api/duplicate", ref(t), "Duplicada")},
     t.subject && {ic:"book", t:`Ver ${subj(t.subject).name}`, go:() => openSubject(t.subject)},
-    {ic:"note", t:"Abrir en Obsidian", go:() => { location.href = obsidianURL(t.file); }}, "-",
+    {ic:"note", t:"Abrir en Obsidian", go:() => { openURL(obsidianURL(t.file)); }}, "-",
     {ic:"trash", t:"Eliminar", danger:true, go:() => act("/api/delete", ref(t), "Tarea eliminada")},
   ], {x:e.clientX, y:e.clientY});
 }
@@ -100,7 +100,7 @@ function openSettings(tab){
   function draw(){
     N.replaceChildren(...tabs.map(([k,l]) => { const b = make(`<button type="button" aria-pressed="${k === setTab}">${l}</button>`); b.onclick = () => { setTab = k; draw(); }; return b; })); P.replaceChildren(); P.scrollTop = 0;
     if (setTab === "look"){
-      const cur = store.get("agenda.theme","auto"), t = make(`<div class="ln"><span>Tema</span><div class="seg">${[["auto","Como Windows"],["light","Claro"],["dark","Oscuro"]].map(([k,l]) => `<button type="button" data-k="${k}" aria-pressed="${k === cur}">${l}</button>`).join("")}</div></div>`);
+      const cur = store.get("agenda.theme","auto"), t = make(`<div class="ln"><span>Tema</span><div class="seg">${[["auto","Como el sistema"],["light","Claro"],["dark","Oscuro"]].map(([k,l]) => `<button type="button" data-k="${k}" aria-pressed="${k === cur}">${l}</button>`).join("")}</div></div>`);
       t.querySelectorAll("button").forEach(b => b.onclick = () => { theme(b.dataset.k); draw(); });
       const a = make(`<div class="ln"><span>Color</span><div class="sw">${ACCENTS.map(([c,l]) => `<button type="button" title="${l}" aria-label="${l}" aria-pressed="${c === X.accent}" style="--c:${c}" data-c="${c}"></button>`).join("")}</div></div>`);
       a.querySelectorAll("button").forEach(b => b.onclick = () => { X.accent = b.dataset.c; applyAccent(X.accent); draw(); });
@@ -109,7 +109,7 @@ function openSettings(tab){
       const known = CITIES.some(c => c[0] === X.city.name), c = make(`<div><label class="ln"><span>Ciudad, para el sol</span><select>${CITIES.map(([n]) => `<option${n === X.city.name ? " selected" : ""}>${n}</option>`).join("")}<option value="-"${known ? "" : " selected"}>Otra</option></select></label>${known ? "" : `<div class="ln"><span>Latitud y longitud</span><span><input class="n" step="0.01" type="number" value="${X.city.lat}" aria-label="Latitud"> <input class="n" step="0.01" type="number" value="${X.city.lon}" aria-label="Longitud"></span></div>`}</div>`);
       c.querySelector("select").onchange = e => { const f = CITIES.find(x => x[0] === e.target.value); X.city = f ? {name:f[0], lat:f[1], lon:f[2]} : {...X.city, name:"Otra"}; draw(); };
       const [la,lo] = c.querySelectorAll("input"); if (la){ la.oninput = () => X.city.lat = +la.value; lo.oninput = () => X.city.lon = +lo.value; }
-      const p = "Notification" in window ? Notification.permission : "denied", n = make(`<div class="ln"><span>Avisos</span><span>${p === "granted" ? "Activados, con la Agenda abierta" : p === "denied" ? "Bloqueados en Windows o el navegador" : `<button type="button" class="btn">Activar avisos</button>`}</span></div>`);
+      const p = "Notification" in window ? Notification.permission : "denied", n = make(`<div class="ln"><span>Avisos</span><span>${p === "granted" ? "Activados, con la Agenda abierta" : p === "denied" ? "Bloqueados en el ordenador o el navegador" : `<button type="button" class="btn">Activar avisos</button>`}</span></div>`);
       if (n.querySelector("button")) n.querySelector("button").onclick = async () => { await Notification.requestPermission(); draw(); }; P.append(t, z, a, c, n);
     } else if (setTab === "study"){
       const R = X.plan_rules, hours = (l, k) => { const e = make(`<label class="ln"><span>${l}</span><input value="${R[k].join(", ")}" placeholder="10:30, 11:25"></label>`); e.querySelector("input").oninput = x => { const v = x.target.value.split(/[,\s]+/).filter(Boolean).map(parseTime); x.target.classList.toggle("bad", v.includes(null)); if (!v.includes(null)) R[k] = v; }; return e; };

@@ -68,7 +68,7 @@ function renderPlan(){
   if (!res.moves.length && !res.left.length && res.moving.length === 0 && R.mode === "off") M.innerHTML = `<div class="empty">Esos días no tienes sesiones puestas.</div>`;
   const drops = res.left.filter(m => R.drop.has(m.id)), ok = $("#plOk");
   ok.textContent = res.moves.length ? `Mover ${plural(res.moves.length,"sesión","sesiones")}` : drops.length ? "Quitar del plan" : "Mover"; ok.disabled = !res.moves.length && !drops.length;
-  D.querySelector(".note").textContent = res.left.length ? "Lo que no cabe se queda donde está." : res.moves.length ? "Se puede deshacer con Ctrl+Z." : "";
+  D.querySelector(".note").textContent = res.left.length ? "Lo que no cabe se queda donde está." : res.moves.length ? `Se puede deshacer con ${IS_MAC ? "⌘Z" : "Ctrl+Z"}.` : "";
   if (res.left.length || R.extra){     // no cabe: se puede alargar un poco cada día
     const b = make(`<button type="button" class="lk" title="Cabe más, a cambio de días algo más largos">${R.extra ? "Volver al máximo de siempre" : "Permitir una sesión más al día"}</button>`);
     b.onclick = () => { R.extra = !R.extra; renderPlan(); }; D.querySelector(".note").after(b);

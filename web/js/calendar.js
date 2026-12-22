@@ -2,8 +2,8 @@
 const allEvents = () => DATA.tasks.filter(isEvent).sort((a,b) => a.start.localeCompare(b.start) || spanDays(b) - spanDays(a));
 async function openNote(day){
   const f = DATA.dailies[day];
-  if (f) { location.href = obsidianURL(f); return; }
-  try { const r = await api("/api/daily", {date:day}); location.href = obsidianURL(r.file); load(); } catch(err){ toast(err.message,false); }
+  if (f) { openURL(obsidianURL(f)); return; }
+  try { const r = await api("/api/daily", {date:day}); openURL(obsidianURL(r.file)); load(); } catch(err){ toast(err.message,false); }
 }
 function noteBtn(day){
   const has = !!DATA.dailies[day], b = make(`<button class="nt${has?" has":""}" title="${has?"Abrir":"Crear"} la nota diaria en Obsidian" aria-label="Nota diaria">${icon("note")}</button>`);
