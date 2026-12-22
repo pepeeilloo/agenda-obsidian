@@ -1,0 +1,131 @@
+// Pruebas de lo que calcula la interfaz: el planificador, el lenguaje natural y las repeticiones.
+// Se ejecutan con:  node --test tests/interfaz.test.js
+const test = require("node:test"), assert = require("node:assert"), fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
+const js = f => fs.readFileSync(path.join(__dirname, "..", "web", "js", f), "utf8");
+const planner = require("../web/js/plan.js");
+
+const RULES = {morning:["10:30","11:25"], afternoon:["17:00"], max:2, trip_max:1, weekend:true, days:{}};
+const ctx = o => ({today:"2030-03-04", now:9*60, block:50, busy:{}, trips:[], exams:new Set(), blocked:new Set(), ...o});
+const ses = (id, due, deadline, o={}) => ({id, due, time:"10:30", deadline, ...o});
+const where = r => r.moves.map(m => `${m.id} ${m.to.due} ${m.to.time}`);
+
+test("recoloca lo atrasado en el primer hueco razonable", () => {
+  const r = planner.solve([ses("a","2030-03-01","2030-03-20")], [], RULES, ctx());
+  assert.deepEqual(where(r), ["a 2030-03-04 10:30"]);
+});
+test("nunca pone una sesión el día del examen ni después", () => {
+  const late = Array.from({length:12}, (_,i) => ses("s"+i, "2030-03-01", "2030-03-08")), r = planner.solve(late, [], RULES, ctx({exams:new Set(["2030-03-08"])}));
+  assert.ok(r.moves.every(m => m.to.due < "2030-03-08"));
+  assert.equal(r.moves.length, 8); assert.equal(r.left.length, 4);          // 4 días de 2 sesiones
+});
+test("respeta horas ocupadas, viajes y días bloqueados", () => {
+  const r = planner.solve([ses("a","2030-03-01",null), ses("b","2030-03-01",null), ses("c","2030-03-01",null)], [], RULES,
+    ctx({busy:{"2030-03-04":["10:00"]}, trips:[{start:"2030-03-05", due:"2030-03-06"}], blocked:new Set(["2030-03-07"])}));
+  assert.ok(!r.moves.some(m => m.to.due === "2030-03-07"));
+  assert.ok(!r.moves.some(m => m.to.due === "2030-03-04" && m.to.time === "10:30"));
+  assert.ok(r.moves.filter(m => m.to.due === "2030-03-05").length <= 1);
+});
+test("no pisa dos sesiones a la misma hora", () => {
+  const late = Array.from({length:10}, (_,i) => ses("s"+i, "2030-03-01", null)), rest = [ses("x","2030-03-05",null)], r = planner.solve(late, rest, RULES, ctx());
+  const all = [...r.moves.map(m => m.to.due+m.to.time), "2030-03-0510:30"]; assert.equal(new Set(all).size, all.length);
+});
+test("si no cabe, reordena lo demás por fecha de examen", () => {
+  const rest = [ses("r1","2030-03-04","2030-03-20",{time:"10:30"}), ses("r2","2030-03-04","2030-03-20",{time:"11:25"})];
+  const r = planner.solve([ses("urge","2030-03-01","2030-03-05")], rest, RULES, ctx());
+  assert.equal(r.left.length, 0); assert.equal(r.moves.find(m => m.id === "urge").to.due, "2030-03-04");
+  assert.ok(r.moves.some(m => m.id === "r1" || m.id === "r2"));
+});
+test("lo fijado no se mueve", () => {
+  const rest = [ses("f1","2030-03-04","2030-03-20",{pinned:true}), ses("f2","2030-03-04","2030-03-20",{time:"11:25", pinned:true})];
+  const r = planner.solve([ses("urge","2030-03-01","2030-03-05")], rest, RULES, ctx());
+  assert.equal(r.left.length, 1); assert.equal(r.moves.length, 0);
+});
+test("huecos que quedan y un hueco más al día", () => {
+  assert.equal(planner.room("2030-03-07", RULES, ctx()), 6);
+  assert.equal(planner.room("2030-03-07", RULES, ctx(), {"2030-03-05":4}), 8);
+  const w = planner.wider(RULES, 50); assert.equal(w.max, 3); assert.deepEqual(w.afternoon, ["17:00","17:55"]);
+});
+
+// Carga el resto en un navegador de mentira: solo interesan las funciones que calculan
+const el = () => new Proxy(function(){}, {get:(t,k) => k === "length" ? 0 : k === Symbol.toPrimitive ? () => "" : k === Symbol.iterator ? function*(){} : el(), set:() => true, apply:() => el(), has:() => true});
+const box = vm.createContext({document:el(), window:el(), localStorage:el(), HTMLDialogElement:{prototype:{}}, console, setTimeout, clearTimeout, navigator:{}, location:{}, matchMedia:() => ({matches:false})});
+vm.runInContext(js("core.js") + js("editor.js") + ";globalThis.API = {parseQuick, parseTime, occurrences, iso, addDays, parseISO};", box);
+const {parseQuick, parseTime, occurrences, iso, addDays} = box.API, today = new Date(), next = d => { const n = ((d - today.getDay()) + 7) % 7 || 7; return iso(addDays(today, n)); };
+
+vm.runInContext(js("exams.js") + js("grades.js") + js("palette.js") + js("average.js") + ";Object.assign(globalThis.API, {mean, passed, restNeeded, finalFor, likely, studying, creditsOf, setData: d => Object.assign(DATA, d)});", box);
+test("la nota media es la del expediente: por créditos y solo con aprobadas", () => {
+  const {mean, passed, restNeeded, creditsOf} = box.API, R = [6.1,7.5,5,5.3,6.6,8,6.3,6.5,2.3,null].map(value => ({credits:6, value}));
+  assert.equal(mean(R.filter(passed)).toFixed(4), "6.4125");
+  assert.equal(mean([{credits:9,value:8},{credits:3,value:4}]), 7); assert.equal(mean([]), null);
+  const n = restNeeded(R.filter(passed), 240, 7); assert.equal(creditsOf(R.filter(passed)), 48); assert.equal(n.left, 192); assert.equal(n.need.toFixed(3), "7.147");
+  assert.ok(restNeeded(R.filter(passed), 240, 9.9).need > 10); assert.equal(restNeeded(R.filter(passed), 48, 7).left, 0);
+});
+test("qué hace falta en el final para acabar con una nota", () => {
+  const {finalFor, likely, studying, setData} = box.API, g = {subject:"x", min:4, rows:[{weight:40, value:8, est:false, final:false}, {weight:60, value:null, est:false, final:true}]};
+  assert.equal(finalFor(g, 5), 4); assert.equal(finalFor(g, 7), 6.4); assert.ok(finalFor(g, 9.5) > 10);
+  setData({grades:[g], subjects:[{id:"x", name:"Física", color:"red"},{id:"y", name:"Lógica", color:"blue"}], transcript:{total:240, rows:[{name:"logica", credits:6, value:7},{name:"Física", credits:9, value:null},{name:"Inglés", credits:3, value:null}]}});
+  assert.equal(likely({id:"x"}), 6.2); assert.equal(likely({id:"nada"}), 5);
+  assert.deepEqual([...studying()].map(s => `${s.name} ${s.credits}`), ["Física 9", "Inglés 3"]);
+});
+
+test("entiende horas escritas de muchas maneras", () => {
+  for (const [a,b] of [["1745","17:45"],["17:45","17:45"],["9","09:00"],["5 y media","17:30"],["6pm","18:00"]]) assert.equal(parseTime(a), b, a);
+  assert.equal(parseTime("hola"), null);
+});
+test("entiende día, hora y tipo", () => {
+  const p = parseQuick("entrega de física el viernes a las 17:30");
+  assert.equal(p.due, next(5)); assert.equal(p.time, "17:30"); assert.equal(p.kind, "entrega"); assert.match(p.text, /física/); assert.doesNotMatch(p.text, /viernes|17/);
+  assert.equal(parseQuick("llamar mañana").due, iso(addDays(today,1)));
+});
+test("entiende repeticiones", () => {
+  const g = parseQuick("gimnasio cada martes a las 18:30"); assert.equal(g.repeat, "every week"); assert.equal(g.due, next(2)); assert.equal(g.time, "18:30"); assert.equal(g.text.trim().toLowerCase(), "gimnasio");
+  assert.equal(parseQuick("leer todos los días").repeat, "every day");
+  assert.equal(parseQuick("riego cada 2 semanas").repeat, "every 2 weeks");
+  assert.equal(parseQuick("clase de lunes a viernes a las 9").repeat, "every weekday");
+  assert.equal(parseQuick("cumpleaños de Ana el 3 de mayo").repeat, "every year");
+  assert.equal(parseQuick("comprar pan").repeat, null);
+});
+test("calcula en qué días cae algo que se repite", () => {
+  const t = (repeat, due) => ({repeat, due, done:false}), L = (...a) => [...occurrences(...a)];
+  assert.deepEqual(L(t("every week","2030-03-04"), "2030-03-10", "2030-03-25"), ["2030-03-11","2030-03-18","2030-03-25"]);
+  assert.deepEqual(L(t("every weekday","2030-03-08"), "2030-03-08", "2030-03-12"), ["2030-03-11","2030-03-12"]);
+  assert.deepEqual(L(t("every month","2030-01-31"), "2030-02-01", "2030-03-31"), ["2030-02-28","2030-03-31"]);
+  assert.deepEqual(L(t("every year","2028-02-29"), "2029-01-01", "2029-12-31"), ["2029-02-28"]);
+  assert.deepEqual(L(t(null,"2030-03-04"), "2030-03-01", "2030-04-01"), []);
+});
+
+// La noche y el rewind, con un reloj que se puede mover
+const at = when => { box.Date = class extends Date { constructor(...a){ a.length ? super(...a) : super(when); } static now(){ return new Date(when).getTime(); } }; };
+vm.runInContext(js("progress.js") + js("night.js") + js("rewind.js") + ";Object.assign(globalThis.API, {closedDay, dayToClose, span7, recap, prose, moonPhase, freshRewind, store});", box);
+const night = {time:"23:00", text:"Bien", done:[], left:[]};
+test("de madrugada se cierra el día anterior, y a las cinco empieza el nuevo", () => {
+  box.API.setData({closings:{"2030-03-04":night}});
+  at("2030-03-04T23:30"); assert.equal(box.API.dayToClose(), "2030-03-04"); assert.equal(box.API.closedDay(), "2030-03-04");
+  at("2030-03-05T01:30"); assert.equal(box.API.dayToClose(), "2030-03-04"); assert.equal(box.API.closedDay(), "2030-03-04");
+  at("2030-03-05T05:00"); assert.equal(box.API.dayToClose(), "2030-03-05"); assert.equal(box.API.closedDay(), null);
+});
+test("el rewind junta frases, sesiones y test de cada periodo", () => {
+  at("2030-03-10T20:00");
+  assert.deepEqual([...box.API.span7("week","2030-03-10")], ["2030-03-04","2030-03-10"]); assert.deepEqual([...box.API.span7("month","2030-02-10")], ["2030-02-01","2030-02-28"]);
+  const ses = (doneDate, subject) => ({done:true, doneDate, due:doneDate, subject, kind:"estudio", text:"Tema 1"});
+  box.API.setData({closings:{"2030-03-04":night, "2030-03-11":night}, tasks:[ses("2030-03-04","fis"), ses("2030-03-04","fis"), ses("2030-03-06","mat"), ses("2030-03-12","mat")],
+    log:{tests:[{date:"2030-03-05",ok:8,n:10,subject:"fis"},{date:"2030-03-20",ok:0,n:10,subject:"fis"}], mix:[], focus:[{date:"2030-03-06",min:45,subject:"mat"}]}});
+  const r = box.API.recap("2030-03-04","2030-03-10");
+  assert.deepEqual([r.ses, r.studied, r.min, r.phrases, r.tests.ok, r.tests.n, r.best.k, r.days.length], [3, 2, 45, 1, 8, 10, "2030-03-04", 7]);
+  assert.deepEqual(r.subjects.map(s => s.k), ["fis","mat"]);
+});
+test("los lunes espera el rewind de la semana pasada, si hubo frases", () => {
+  box.API.setData({closings:{"2030-03-06":night}});
+  at("2030-03-10T20:00"); assert.equal(box.API.freshRewind(), null);
+  at("2030-03-11T09:00"); assert.equal(box.API.freshRewind()?.day, "2030-03-10");
+  at("2030-03-13T09:00"); assert.equal(box.API.freshRewind(), null);
+  at("2030-03-18T09:00"); assert.equal(box.API.freshRewind(), null);
+  at("2030-04-01T09:00"); assert.equal(box.API.freshRewind()?.kind, "month");
+});
+test("el texto del rewind no cuela etiquetas", () => {
+  assert.equal(box.API.prose("Hola **tú** <b>x</b>\n\n- Uno\n- Dos"), "<p>Hola <b>tú</b> &lt;b&gt;x&lt;/b&gt;</p><ul><li>Uno</li><li>Dos</li></ul>");
+});
+test("la luna sale en su fase", () => {
+  assert.ok(Math.abs(box.API.moonPhase(new Date("2026-12-24T01:28Z")) - .5) < .03);      // luna llena
+  const nueva = box.API.moonPhase(new Date("2027-01-07T20:24Z")); assert.ok(Math.min(nueva, 1 - nueva) < .03);
+});

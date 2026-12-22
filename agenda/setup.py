@@ -1,0 +1,112 @@
+"""Primer arranque y ajustes."""
+import json
+import os
+import re
+from pathlib import Path
+
+from . import state as S
+from .state import HOME, PALETTE, fold, slug
+
+TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def find_vaults():
+    """Vaults que Obsidian tiene apuntados en este ordenador."""
+    home = Path.home()
+    places = [Path(os.environ.get("APPDATA") or home) / "obsidian", home / "Library/Application Support/obsidian",
+              home / ".config/obsidian"]
+    out = []
+    for p in places:
+        try:
+            data = json.loads((p / "obsidian.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        out += [v["path"] for v in data.get("vaults", {}).values() if Path(v.get("path", "")).is_dir()]
+    return sorted(set(out))
+
+
+def clean_subjects(items):
+    """Asignaturas con identificador fijo. Conserva los campos que la ventana de ajustes no enseña."""
+    old = {x.get("id") or slug(x["name"]): x for x in S.CFG["subjects"]}
+    out, used = [], set()
+    for x in items:
+        name = re.sub(r"\s+", " ", str(x.get("name") or "")).strip()[:60]
+        if not name:
+            continue
+        sid = x.get("id") or slug(name)
+        while sid in used:
+            sid += "-2"
+        used.add(sid)
+        color = x.get("color") if re.fullmatch(r"#[0-9a-fA-F]{6}", x.get("color") or "") else PALETTE[len(out) % len(PALETTE)]
+        keep = {k: v for k, v in old.get(sid, {}).items() if k in ("index", "match")}
+        short = re.sub(r"\s+", " ", str(x.get("short") or "")).strip()[:8] or name[:5].strip()
+        if sid in old and old[sid]["name"] != name:      # al cambiar el nombre, lo antiguo se sigue reconociendo
+            keep.setdefault("index", old[sid]["name"])
+            words = "|".join(rf"\b{re.escape(fold(w))}\b" for w in dict.fromkeys((name, short, old[sid]["name"])))
+            keep["match"] = f"{keep['match']}|{words}" if "match" in keep else words
+        out.append({"id": sid, "name": name, "short": short, "color": color, **keep})
+    return out
+
+
+def whole(v, low, high, what):
+    v = int(v)
+    if not low <= v <= high:
+        raise ValueError(f"{what}: entre {low} y {high}")
+    return v
+
+
+def save_settings(data):
+    new = {}
+    if "focus" in data:
+        f = data["focus"]
+        new["focus"] = {"min": whole(f["min"], 5, 180, "Minutos por bloque"), "break": whole(f["break"], 1, 60, "Descanso"),
+                        "goal": whole(f["goal"], 0, 900, "Objetivo diario"), "sound": str(f.get("sound", "none"))[:12]}
+    if "accent" in data:
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", data["accent"]):
+            raise ValueError("Color no válido")
+        new["accent"] = data["accent"]
+    if "tone" in data:
+        if data["tone"] not in S.TONES:
+            raise ValueError("Fondo no válido")
+        new["tone"] = data["tone"]
+    if "city" in data:
+        c = data["city"]
+        lat, lon = float(c["lat"]), float(c["lon"])
+        if not (-65 <= lat <= 65 and -180 <= lon <= 180):
+            raise ValueError("Esas coordenadas no me valen")
+        new["city"] = {"name": str(c.get("name") or "")[:40], "lat": lat, "lon": lon}
+    if "plan_rules" in data:
+        r = data["plan_rules"]
+        slots = {k: sorted(set(r.get(k, []))) for k in ("morning", "afternoon")}
+        if not all(TIME.fullmatch(t) for v in slots.values() for t in v):
+            raise ValueError("Las horas van como 10:30")
+        new["plan_rules"] = {**slots, "max": whole(r["max"], 1, 12, "Bloques al día"),
+                             "trip_max": whole(r["trip_max"], 0, 6, "Bloques de viaje"), "weekend": bool(r.get("weekend", True))}
+        if "days" in r:
+            new["plan_rules"]["days"] = {k: v for k, v in r["days"].items() if DAY.fullmatch(k)}
+    if "subjects" in data:
+        new["subjects"] = clean_subjects(data["subjects"])
+    if data.get("vault") and Path(data["vault"]).resolve() != S.VAULT:
+        new["vault"] = check_vault(data["vault"])
+    S.save(new)
+
+
+def check_vault(path):
+    p = Path(str(path).strip().strip('"')).expanduser()
+    if not p.is_absolute() or not p.is_dir():
+        raise ValueError("No encuentro esa carpeta")
+    return str(p.resolve())
+
+
+def first_run(data):
+    """Elige el vault del primer arranque: uno que ya existe o uno de ejemplo con datos inventados."""
+    if S.VAULT:
+        raise ValueError("La Agenda ya está configurada")
+    if data.get("demo"):
+        from .demo import build
+        folder = HOME / "vault-de-ejemplo"
+        if folder.exists():
+            raise ValueError(f"Ya existe {folder}. Bórrala si quieres crearla de nuevo")
+        return S.save({"vault": str(folder), **build(folder)})
+    S.save({"vault": check_vault(data.get("vault")), "subjects": clean_subjects(data.get("subjects", []))})

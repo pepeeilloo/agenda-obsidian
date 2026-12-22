@@ -1,0 +1,17 @@
+# Tus datos: nunca se suben
+config.json
+config.json.*
+repaso.json
+backups/
+agenda.log
+vault-de-ejemplo/
+versiones-anteriores/
+*.bak*
+*.tmp
+.env*
+
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+Thumbs.db

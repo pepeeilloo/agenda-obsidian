@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agenda</title>
+<link rel="icon" href="/icon.ico?v=2">
+<meta name="theme-color" content="#1a1a1c">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="offline" id="offline" hidden>Se perdió la conexión. Cierra la Agenda y vuelve a abrirla.</div>
+<div class="app">
+  <header class="top">
+    <nav class="tabs" id="tabs" aria-label="Vistas"></nav>
+    <div class="nav" id="nav" hidden>
+      <button class="ib" id="prev" title="Anterior (←)" aria-label="Anterior"></button>
+      <button class="ib" id="next" title="Siguiente (→)" aria-label="Siguiente"></button>
+      <h1 id="calTitle"></h1>
+      <button class="lk" id="goToday" style="margin-left:12px" title="Volver a hoy (T)">Volver a hoy</button>
+    </div>
+    <div class="sp"></div>
+    <button class="run" id="runBtn" hidden title="Volver al temporizador"></button>
+    <button class="find" id="findBtn" title="Buscar en todo (Ctrl+K)"><span>Buscar</span><kbd>Ctrl K</kbd></button>
+    <button class="ib" id="moreBtn" title="Más: reorganizar, cerrar el día, ajustes…" aria-label="Más" aria-haspopup="menu"></button>
+    <button class="btn primary" id="newBtn" title="Nueva tarea (N)">Nueva tarea</button>
+  </header>
+  <main id="view"></main>
+</div>
+
+<dialog id="editor"><form class="dlg" method="dialog" id="form">
+  <h2><span id="edTitle">Nueva tarea</span><button type="button" class="btn ghost round x" id="edClose" title="Cerrar (Esc)" aria-label="Cerrar"></button></h2>
+  <input class="big-input" id="edText" placeholder="¿Qué tienes que hacer?" aria-label="Qué tienes que hacer" autocomplete="off" required>
+  <div class="hint" id="edHint"></div>
+  <div class="edcols"><div>
+    <div class="label">Tipo</div><div class="opts" id="edKinds"></div>
+    <div class="label">¿Cuándo?</div><div class="opts" id="edWhen"></div>
+    <div id="edTimeBox"><div class="label">Hora</div><div class="opts" id="edTime"></div></div>
+    <div id="edRepeatBox"><label class="label" for="edRepeat">¿Se repite?</label><div class="rep"><select id="edRepeat"></select><span class="hint" id="edRepeatHint"></span></div></div>
+  </div><div>
+    <div id="edStepsBox"><div class="label">Pasos</div><div class="steps" id="edSteps"></div><input class="fin" id="edStep" placeholder="Añadir un paso y pulsar Intro" aria-label="Añadir un paso" autocomplete="off">
+    <label class="label" for="edNotes">Notas</label><textarea id="edNotes" placeholder="Páginas, enlaces, lo que haga falta recordar"></textarea></div>
+    <p class="tip" id="edLocked" hidden>Esta tarea lleva debajo listas o texto con otro formato. Para cambiarlos, ábrela en Obsidian.</p>
+  </div></div>
+  <div class="src-link" id="edSrc"></div>
+  <div class="foot"><button type="button" class="btn danger" id="edDelete">Eliminar</button><button type="button" class="btn ghost" id="edFocus">Empezar 45 min</button><div class="sp"></div>
+    <button type="button" class="btn ghost" id="edCancel">Cancelar</button><button type="submit" class="btn primary" id="edSave">Guardar</button></div>
+</form></dialog>
+
+<dialog id="dayDlg" tabindex="-1"><div class="dlg">
+  <h2><span id="dayTitle"></span><button type="button" class="btn ghost round x" id="dayClose" aria-label="Cerrar"></button></h2>
+  <div id="dayList" class="scroll"></div>
+  <div class="foot" id="dayFoot"><button type="button" class="btn ghost" id="dayNote"></button><button type="button" class="btn ghost" id="dayWeek">Ver la semana</button><div class="sp"></div><button type="button" class="btn primary" id="dayAdd">Añadir en este día</button></div>
+</div></dialog>
+
+<dialog id="subj" tabindex="-1"><div class="dlg" id="subjIn"></div></dialog>
+<dialog id="pal"><input id="palQ" placeholder="Busca notas, PDF, tareas… o escribe una nueva" aria-label="Buscar" autocomplete="off"><div class="res" id="palRes"></div></dialog>
+<dialog id="focus" class="full"><div class="clip"><div class="ball" id="ball"></div></div><div class="sea"></div>
+  <div class="in"><h2 id="fTitle"></h2><p id="fSub"></p><div id="clock" role="timer"></div><div class="foot" id="fActs"></div></div></dialog>
+<dialog id="quiz" class="full"><div class="qz" id="qz"></div></dialog>
+
+<dialog id="rewind" class="full"><div id="rwIn"></div></dialog>
+
+<dialog id="plan" tabindex="-1"><div class="dlg" id="planIn"></div></dialog>
+<dialog id="gradesDlg" tabindex="-1"><div class="dlg" id="gradesIn"></div></dialog>
+<dialog id="any" tabindex="-1"><div class="dlg" id="anyIn"></div></dialog>
+
+<dialog id="help" tabindex="-1"><div class="dlg">
+  <h2>Cómo va tu Agenda <button type="button" class="btn ghost round x" id="helpClose" aria-label="Cerrar"></button></h2>
+  <ul class="tips">
+    <li><b>Hoy</b>El cielo es el de ahora y el sol marca la hora. Debajo, lo que toca, lo que viene y los exámenes.</li>
+    <li><b>Escribe como hablas</b>«entrega de física el viernes a las 17:30», «gimnasio cada martes a las 19». Con «idea:» delante, va a tu lista de ideas.</li>
+    <li><b>Reorganizar <kbd>R</kbd></b>Recoloca lo que no hiciste, aligera el día o te libra unos días. Ves cómo queda antes de aceptar.</li>
+    <li><b>Cerrar el día <kbd>C</kbd></b>Guarda lo hecho y tu frase en la nota diaria, busca hueco a lo que falta y apaga Hoy hasta mañana.</li>
+    <li><b>Rewind <kbd>V</kbd></b>Tu semana o tu mes con las frases de cada día. Sale en Progreso y al cerrar el día.</li>
+    <li><b>Estudiar</b>Repaso corto cada día, tus test y el temporizador. Lo que fallas vuelve antes.</li>
+    <li><b>Exámenes</b>Cada día hasta el último final, qué nota necesitas en cada uno y cómo queda la media de la carrera.</li>
+    <li><b>Botón derecho</b>Sobre cualquier tarea: mover, duplicar, empezar o abrir en Obsidian. También puedes arrastrarla a otro día.</li>
+    <li><b>Buscar <kbd>Ctrl K</kbd></b>Notas, PDF, tareas y cualquier función de la Agenda. <kbd>Ctrl Z</kbd> deshace lo último.</li>
+    <li><b>Obsidian</b>Todo se guarda en tus notas. Lo que cambies allí aparece aquí en un segundo, y al revés.</li>
+    <li><b>Teclas</b><kbd>N</kbd> nueva <kbd>I</kbd> idea <kbd>F</kbd> empezar <kbd>1</kbd> a <kbd>7</kbd> pestañas <kbd>T</kbd> volver a hoy <kbd>,</kbd> ajustes</li>
+    <li class="wide"><b>Avisos</b><span id="notifTxt"></span> <button class="lk" id="notifBtn">Activar avisos</button></li>
+  </ul>
+</div></dialog>
+
+<div class="toast" id="toast" popover="manual" role="status"><span id="toastMsg"></span><button id="toastUndo">Deshacer</button></div>
+
+<script src="/js/core.js"></script>
+<script src="/js/sky.js"></script>
+<script src="/js/today.js"></script>
+<script src="/js/calendar.js"></script>
+<script src="/js/board.js"></script>
+<script src="/js/exams.js"></script>
+<script src="/js/grades.js"></script>
+<script src="/js/average.js"></script>
+<script src="/js/study.js"></script>
+<script src="/js/focus.js"></script>
+<script src="/js/windows.js"></script>
+<script src="/js/palette.js"></script>
+<script src="/js/editor.js"></script>
+<script src="/js/plan.js"></script>
+<script src="/js/replan.js"></script>
+<script src="/js/progress.js"></script>
+<script src="/js/night.js"></script>
+<script src="/js/rewind.js"></script>
+<script src="/js/more.js"></script>
+<script src="/js/main.js"></script>
+</body>
+</html>

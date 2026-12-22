@@ -1,0 +1,22 @@
+# Cambios
+
+## 2.1.0
+
+- Cerrar el día apaga «Hoy»: la pantalla pasa a ser esa noche, con tu frase, lo que hiciste y lo primero de mañana. Se puede cambiar la frase o volver a abrir el día. Pasada la medianoche se cierra el día anterior.
+- Rewind de la semana y del mes, con la frase de cada día. Si la nota `Rewind.md` tiene un texto para ese periodo, también sale.
+- Seis fondos para elegir en Ajustes: Grafito, Café, Loto, Bosque, Pizarra y Noche.
+- Logo nuevo, que ya no ocupa sitio en la barra.
+- Corregido: a veces la ventana se abría en blanco porque el servidor rechazaba parte de los ficheros.
+- Corregido: en el calendario, los exámenes ya pasados se leían mal en el tema oscuro.
+- Exámenes, «Cuánto queda»: una columna por día y cada sesión en su casilla. Se arrastra a otro día sin salir de su asignatura, y al pulsar un día se abre.
+- Exámenes, «Nota media carrera»: la media del expediente, cómo quedaría según acabes las asignaturas de ahora y qué media necesitas para tu objetivo. Se guarda en `Expediente.md`.
+
+## 2.0.0
+
+Primera versión pública.
+
+- Siete vistas: Hoy, Semana, Mes, Tareas, Exámenes, Estudiar y Progreso.
+- Todo se guarda en notas de texto dentro de tu vault de Obsidian.
+- «Reorganizar» recoloca las sesiones de estudio antes de cada examen.
+- Test, tarjetas y repaso espaciado sacados de tus apuntes.
+- Temporizador, hábitos, cierre del día e importación de calendarios `.ics`.
