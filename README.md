@@ -52,6 +52,16 @@ Necesitas [Python](https://www.python.org/downloads/) 3.10 o posterior.
 
 No hace falta tener Obsidian instalado: cualquier carpeta con notas `.md` sirve.
 
+### En Mac: da permiso a la Terminal
+
+**Si la Agenda sale vacía aunque hayas añadido tareas, casi siempre es esto.** El Mac protege Escritorio, Documentos, Descargas e iCloud Drive, y sin permiso la Agenda no puede leer tus notas.
+
+1. Si al abrirla el Mac pregunta si la Terminal puede acceder a esa carpeta, pulsa **Permitir**.
+2. Si ya dijiste que no, ve a **Ajustes del Sistema → Privacidad y seguridad → Archivos y carpetas**, busca **Terminal** y activa la carpeta donde están tus notas. Si la abres con doble clic, puede aparecer como **Python**.
+3. Cierra la Terminal del todo (`⌘Q`) y vuelve a abrir la Agenda.
+
+Si no aparece en esa lista, añádela en **Privacidad y seguridad → Acceso total al disco**. Ese permiso es más amplio: deja que la Terminal lea todo tu disco. Otra opción es guardar las notas en una carpeta que el Mac no protege, por ejemplo `~/Notas`.
+
 ## Cómo guarda las cosas
 
 Las tareas usan el formato del complemento [Tasks](https://publish.obsidian.md/tasks/), así que también funcionan dentro de Obsidian:
@@ -122,6 +132,8 @@ Las propuestas y los avisos de fallos son bienvenidos en *Issues*.
 A local-first study planner that stores everything as plain Markdown inside your Obsidian vault: calendar, tasks (compatible with the Tasks plugin), exam countdowns, the grade you need to pass, quizzes and flashcards with spaced repetition, a focus timer and habits. No account, no cloud, no dependencies beyond Python 3.10+.
 
 Double-click `Agenda.pyw` on Windows, or run `python3 server.py --open` on Mac and Linux. The interface is in Spanish for now; translations are welcome.
+
+**On a Mac, if the planner looks empty even after adding tasks**, Terminal probably lacks permission to read your notes folder. Allow it in **System Settings → Privacy & Security → Files and Folders**, quit Terminal with `⌘Q` and open the planner again.
 
 ## Licencia
 
