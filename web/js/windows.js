@@ -32,7 +32,8 @@ async function openSubject(id){
   try { const r = await api("/api/subject?id=" + id); if (subjOpen && subjOpen.id === id){ subjOpen.files = r; renderSubject(); } } catch(e){ toast(e.message,false); }
 }
 function renderSubject(){
-  if (!subjOpen) return; const s = subj(subjOpen.id), e = exams().find(x => x.subject === s.id), td = todayISO(), fl = subjOpen.files, keep = $("#subjIn .list")?.scrollTop || 0;
+  const s = subjOpen && subj(subjOpen.id); if (!s) return $("#subj").close();
+  const e = exams().find(x => x.subject === s.id), td = todayISO(), fl = subjOpen.files, keep = $("#subjIn .list")?.scrollTop || 0;
   const ses = e ? e.ses : DATA.tasks.filter(t => isStudy(t) && t.subject === s.id && t.due >= td).sort(byWhen), qs = DATA.tests.filter(q => q.subject === s.id);
   const D = $("#subjIn"); D.innerHTML = `<h2 style="font-size:27px"><span>${esc(s.name)}</span><span style="font:400 14px var(--txt);color:var(--muted)">${e ? `${e.days ? `Quedan ${plural(e.days,"día","días")}` : "Es hoy"}, ${longDate(parseISO(e.due))}${e.tasks[0].time ? ` a las ${e.tasks.map(t=>t.time).filter(Boolean).join(" y ")}` : ""}` : ""}</span>${`<button class="btn ghost round x" aria-label="Cerrar">${icon("x")}</button>`}</h2><div class="sact"></div>
     <div class="two"><div><div class="hd"><h3>Sesiones</h3><span>${ses.length ? `${ses.filter(t=>t.done).length} de ${ses.length} hechas` : ""}</span></div><div class="list"></div></div>

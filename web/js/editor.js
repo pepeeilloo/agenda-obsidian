@@ -91,8 +91,8 @@ function parseTime(raw){
 
 /* ---------- editor ---------- */
 // Al teclear una fecha, el navegador avisa antes de tiempo (año 0002, día a medias). Se espera a que esté entera.
-const halfDate = i => i.value ? i.value < "2000" : i.validity.badInput;
-document.addEventListener("change", e => { if (e.target.type === "date" && halfDate(e.target)) e.stopPropagation(); }, true);
+const halfDate = i => i.value ? !/^[2-9]\d{3}-\d\d-\d\d$/.test(i.value) : i.validity.badInput;
+for (const ev of ["input","change"]) document.addEventListener(ev, e => { if (e.target.getAttribute("type") === "date" && halfDate(e.target)) e.stopPropagation(); }, true);
 
 const ed = {task:null, kind:"", start:null, due:null, time:null, repeat:"", subs:[], notes:"", moreTimes:false, touched:{}};
 // Horas rápidas: las de siempre delante, el resto en «Más horas»
@@ -125,7 +125,8 @@ function renderEditorOpts(){
   }
   const opts = whenOptions(), known = opts.some(([,v]) => v === (ed.due || null));
   const pick = make(`<label class="opt${!known ? " on" : ""}"><input type="date" min="2000-01-01" aria-label="Otra fecha" value="${ed.due || ""}"></label>`);
-  pick.firstElementChild.onchange = e => {      // sin redibujar la casilla: perdería el cursor a mitad de teclear
+  // También con input: si se esperase a salir de la casilla, «Se repite» aparecería justo al pulsar Añadir y movería el botón
+  pick.firstElementChild.oninput = pick.firstElementChild.onchange = e => {      // sin redibujar la casilla: perdería el cursor a mitad de teclear
     ed.due = e.target.value || null; ed.touched.due = true;
     const at = opts.findIndex(([,v]) => v === ed.due), on = at < 0 ? pick : W.children[at];
     [...W.children].forEach(b => { b.classList.toggle("on", b === on); if (b.matches("button")) b.setAttribute("aria-pressed", b === on); });

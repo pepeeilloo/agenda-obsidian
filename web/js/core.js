@@ -171,8 +171,8 @@ async function load(){
     FOCUS_MIN = d.settings.focus.min; BREAK_MIN = d.settings.focus.break; applyAccent(d.settings.accent); applyTone(d.settings.tone);
     if (uiVersion && d.ui !== uiVersion && !document.querySelector("dialog[open]")) return location.reload();
     uiVersion = d.ui;
-    render();
-  } catch { if (n === loadN) $("#offline").hidden = false; }
+  } catch { if (n === loadN) $("#offline").hidden = false; return; }
+  render();
 }
 const ref = t => ({file:t.file, line:t.line, raw:t.raw});
 const keyOf = t => `${t.file}|${t.text}|${t.due||""}`;

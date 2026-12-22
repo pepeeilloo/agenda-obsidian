@@ -13,8 +13,9 @@ from .state import HOME, PALETTE, fold, nfc, slug
 
 TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
-NO_ACCESS = ("El ordenador no me deja entrar en esa carpeta. En Mac: Ajustes del Sistema, Privacidad y seguridad, "
-             "Archivos y carpetas, y da permiso a Python o a Terminal")
+NO_ACCESS = "El ordenador no me deja usar esa carpeta. " + (
+    "Ve a Ajustes del Sistema, Privacidad y seguridad, Archivos y carpetas, y da permiso a Terminal o a Python"
+    if sys.platform == "darwin" else "Revisa sus permisos")
 
 
 def find_vaults():
@@ -124,7 +125,10 @@ def open_file(data):
     p = (S.VAULT / str(data["file"])).resolve()
     if S.VAULT not in p.parents or p.suffix.lower() not in (".md", ".pdf") or not p.is_file():
         raise LookupError("No encuentro ese fichero")
-    launch(p)
+    try:
+        launch(p)
+    except OSError:
+        raise LookupError("Este ordenador no tiene ningún programa para abrir ese fichero") from None
     return {"file": rel(p)}
 
 
@@ -134,6 +138,11 @@ def launch(p):
     else:
         subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(p)],
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def welcome():
+    """Datos de la pantalla inicial. `lost`: la carpeta de antes, si ya había una y ahora no está."""
+    return {"setup": True, "vaults": find_vaults(), "lost": S.CFG["vault"], "names": [x["name"] for x in S.CFG["subjects"]], "rev": ""}
 
 
 def first_run(data):
@@ -146,4 +155,6 @@ def first_run(data):
         if folder.exists():
             raise ValueError(f"Ya existe {folder}. Bórrala si quieres crearla de nuevo")
         return S.save({"vault": str(folder), **build(folder)})
-    S.save({"vault": check_vault(data.get("vault")), "subjects": clean_subjects(data.get("subjects", []))})
+    old, new = S.CFG["subjects"], data.get("subjects") or []
+    same = not new or [str(x.get("name")).strip() for x in new] == [x["name"].strip() for x in old]
+    S.save({"vault": check_vault(data.get("vault")), "subjects": old if same else clean_subjects(new)})

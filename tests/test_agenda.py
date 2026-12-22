@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import socket
+import sys
 import tempfile
 import threading
 import unicodedata
@@ -18,7 +19,7 @@ TMP = Path(tempfile.mkdtemp(prefix="agenda-test-"))
 os.environ["AGENDA_HOME"] = str(TMP / "home")
 (TMP / "home").mkdir()
 
-from agenda import demo, ics, state, web  # noqa: E402
+from agenda import demo, files, ics, state, web  # noqa: E402
 
 TODAY = date.today()
 
@@ -151,7 +152,13 @@ class Tasks(Base):
 
     def test_says_when_it_cannot_read(self):
         self.assertFalse(self.data()["blocked"])
-        with mock.patch("agenda.files.os.scandir", side_effect=PermissionError):
+        real = os.scandir
+
+        def closed(p="."):
+            if str(p).startswith(str(state.VAULT)):
+                raise PermissionError
+            return real(p)
+        with mock.patch("os.scandir", closed):
             d = self.data()
         self.assertEqual((d["blocked"], d["tasks"]), (True, []))
 
@@ -164,6 +171,64 @@ class Tasks(Base):
         finally:
             self.vault.chmod(mode)
         self.assertTrue(self.data()["tasks"])
+
+    def test_all_or_nothing(self):
+        """Si falla el segundo fichero de un cambio, el primero vuelve a como estaba."""
+        a, b = state.VAULT / "Uno.md", state.VAULT / "Dos.md"
+        a.write_text("uno", encoding="utf-8")
+        b.write_text("dos", encoding="utf-8")
+        real = files.swap
+        tx = files.Tx()
+        tx.lines(a)[:] = ["cambiado"]
+        tx.lines(b)[:] = ["cambiado"]
+        n = len(files.UNDO)
+        with mock.patch("agenda.files.swap", side_effect=lambda t, p: real(t, p) if p == a else (_ for _ in ()).throw(files.Busy("ocupada"))):
+            self.assertRaises(files.Busy, tx.commit)
+        self.assertEqual((a.read_text(encoding="utf-8"), b.read_text(encoding="utf-8"), len(files.UNDO)), ("uno", "dos", n))
+        self.assertFalse(list(state.VAULT.glob(".agenda-*")))
+        a.unlink()
+        b.unlink()
+
+    def test_note_open_in_another_program(self):
+        with mock.patch("agenda.files.os.name", "nt"), mock.patch("agenda.files.os.replace", side_effect=PermissionError), \
+                mock.patch("agenda.files.time.sleep"):
+            self.assertRaises(files.Busy, files.swap, "x.tmp", "Nota.md")
+        with mock.patch("agenda.tasks.Tx.commit", side_effect=files.Busy("La tiene abierta otro")):
+            self.assertEqual(self.call("/api/add", {"text": "Hola"}), (409, {"error": "La tiene abierta otro"}))
+
+    def test_folder_moved_keeps_subjects(self):
+        """Si la carpeta cambia de sitio, se pregunta dónde está y no se pierden las asignaturas."""
+        before, away = state.CFG["subjects"], self.vault.with_name("movida")
+        self.vault.rename(away)
+        try:
+            state.reload()
+            d = self.data()
+            self.assertEqual((d["setup"], d["lost"], len(d["names"])), (True, state.CFG["vault"], len(before)))
+            self.ok("/api/setup", {"vault": str(away), "subjects": [{"name": n} for n in d["names"]]})
+            self.assertEqual(state.CFG["subjects"], before)
+            self.assertTrue(self.data()["tasks"])
+        finally:
+            away.rename(self.vault)
+            state.save({"vault": str(self.vault.resolve())})
+
+    def test_broken_settings_file(self):
+        good = state.CONFIG_PATH.read_bytes()
+        state.CONFIG_PATH.write_text('{"port": 8765,,}', encoding="utf-8")
+        try:
+            self.assertRaises(SystemExit, state.reload)
+        finally:
+            state.CONFIG_PATH.write_bytes(good)
+            state.reload()
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "solo Linux admite nombres así")
+    def test_names_that_are_not_text(self):
+        bad = os.fsencode(self.vault) + b"/nota-\xff.md"
+        with open(bad, "wb") as f:
+            f.write("- [ ] Rara 📅 2030-01-01\n".encode())
+        try:
+            self.assertTrue(self.data()["tasks"])
+        finally:
+            os.unlink(bad)
 
     def test_opening_twice(self):
         """Con la Agenda ya abierta, --open enseña la que hay en vez de fallar por el puerto."""

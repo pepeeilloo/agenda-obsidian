@@ -1,5 +1,25 @@
 # Cambios
 
+## 2.2.0
+
+Más resistente:
+
+- Un cambio que toca varias notas se guarda entero o no se guarda.
+- En Windows, si otro programa tiene la nota ocupada, la Agenda espera un momento y, si no puede, lo dice.
+- Si mueves la carpeta de las notas, pregunta dónde está ahora y conserva tus asignaturas.
+- Si una vista falla, explica qué ha pasado en vez de quedarse en blanco.
+- Si `config.json` tiene una errata, lo dice al arrancar.
+- Con carpetas muy grandes, comprueba los cambios con menos frecuencia para no cargar el ordenador.
+
+Corregido:
+
+- En ventanas estrechas, la semana escondía los viajes y los eventos de varios días.
+- En navegadores sin selector de fecha, el primer clic en «Añadir» podía perderse.
+- En Linux, un fichero con un nombre ilegible daba error.
+- En Windows se podían abrir dos Agendas a la vez en el mismo puerto.
+
+Se prueba sola en Windows, Mac y Linux con los motores de Chrome, Firefox y Safari, y en ocho versiones de Linux.
+
 ## 2.1.3
 
 - Si el ordenador no deja leer la carpeta de las notas, la Agenda lo dice y explica cómo dar permiso, en vez de salir vacía.

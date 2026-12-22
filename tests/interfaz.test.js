@@ -129,3 +129,11 @@ test("la luna sale en su fase", () => {
   assert.ok(Math.abs(box.API.moonPhase(new Date("2026-12-24T01:28Z")) - .5) < .03);      // luna llena
   const nueva = box.API.moonPhase(new Date("2027-01-07T20:24Z")); assert.ok(Math.min(nueva, 1 - nueva) < .03);
 });
+
+// Todos los ficheros comparten un mismo espacio de nombres: ninguno puede faltar en index.html ni repetir un nombre de otro
+test("index.html carga todos los ficheros y ningún nombre choca", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "web", "index.html"), "utf8"), order = [...html.matchAll(/src="\/js\/([\w-]+\.js)"/g)].map(m => m[1]);
+  assert.deepEqual([...order].sort(), fs.readdirSync(path.join(__dirname, "..", "web", "js")).sort());
+  const all = order.map(js); assert.doesNotThrow(() => new vm.Script(all.join("\n;\n")));
+  const fns = all.flatMap(s => [...s.matchAll(/^(?:async )?function\*? (\w+)/gm)].map(m => m[1])); assert.equal(new Set(fns).size, fns.length);
+});

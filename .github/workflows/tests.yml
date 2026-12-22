@@ -32,3 +32,57 @@ jobs:
           curl -fsS http://127.0.0.1:8765/api/ping
           curl -fsS http://127.0.0.1:8765/ | grep -q "<title>Agenda"
           python server.py --open | grep "ya estaba abierta"
+
+  # La Agenda entera en navegadores de verdad (webkit es el motor de Safari)
+  navegadores:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        browser: [chromium, firefox, webkit]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: "1"
+      SHOTS: capturas
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node tests/navegador.mjs ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-${{ matrix.os }}-${{ matrix.browser }}
+          path: capturas
+          if-no-files-found: ignore
+
+  # El Python que trae cada distribución, tal cual, y con el sistema sin idioma configurado
+  distros:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {image: "debian:12", get: "apt-get update -qq && apt-get install -qq -y python3"}
+          - {image: "debian:testing", get: "apt-get update -qq && apt-get install -qq -y python3"}
+          - {image: "ubuntu:22.04", get: "apt-get update -qq && apt-get install -qq -y python3"}
+          - {image: "ubuntu:24.04", get: "apt-get update -qq && apt-get install -qq -y python3"}
+          - {image: "fedora:latest", get: "dnf install -q -y python3"}
+          - {image: "archlinux:latest", get: "pacman -Sy --noconfirm python"}
+          - {image: "opensuse/tumbleweed", get: "zypper -q install -y python3"}
+          - {image: "alpine:latest", get: "apk add -q python3"}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          docker run --rm -e LANG=C -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/agenda" -w /agenda "${{ matrix.image }}" sh -c '
+            (${{ matrix.get }}) >/dev/null && python3 --version && python3 -m unittest &&
+            export AGENDA_HOME=/tmp/casa && mkdir -p $AGENDA_HOME && python3 Agenda.pyw &&
+            python3 -c "import urllib.request as u; print(u.urlopen(\"http://127.0.0.1:8765/api/ping\").read())"'

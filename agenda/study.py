@@ -1,6 +1,5 @@
 """Tests, tarjetas, repaso espaciado, notas del curso y registro de estudio."""
 import json
-import os
 import re
 from collections import Counter
 from datetime import date, datetime, timedelta
@@ -8,7 +7,7 @@ from pathlib import Path
 
 from . import state as S
 from .state import HOME, fold, nfc, subjects
-from .files import Tx, append_item, atomic_write, decode, encode, front, list_files, read_lines, rel, safe_path
+from .files import Tx, append_item, atomic_write, decode, encode, front, list_files, read_lines, rel, safe_path, swap
 from .notes import TESTQ_RE, flashcards, note, subject_of
 
 OPTION_RE = re.compile(r"^- ([a-e])\) (.+?)\s*$", re.M)
@@ -329,7 +328,7 @@ def save_cards(data):
         cards[k] = {"box": box, "due": due}
     tmp = CARDS.with_suffix(".tmp")
     tmp.write_text(json.dumps(cards, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, CARDS)
+    swap(tmp, CARDS)
 
 
 def is_mock(name):

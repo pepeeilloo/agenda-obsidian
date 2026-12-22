@@ -1,6 +1,6 @@
 """Servidor local. Solo escucha en 127.0.0.1 y se apaga solo al cerrar la ventana."""
 import json
-import mimetypes
+import os
 import sys
 import threading
 import time
@@ -12,11 +12,11 @@ from urllib.parse import parse_qs, urlparse
 from . import state as S
 from . import __version__
 from .state import ROOT, log
-from .files import list_backups, list_files, restore, undo
+from .files import Busy, list_backups, list_files, restore, undo
 from .habits import set_habits, toggle_habit
 from .ics import export, parse
 from .journal import add_idea, close_day, ensure_daily
-from .setup import NO_ACCESS, find_vaults, first_run, open_file, save_settings
+from .setup import NO_ACCESS, first_run, open_file, save_settings, welcome
 from .study import new_test, read_test, review, save_cards, save_grades, save_transcript, set_grade, write_log
 from .tasks import (add_many, add_task, delete_many, delete_task, done_many, duplicate_task, move_many, reschedule,
                     toggle_task, update_task)
@@ -25,14 +25,19 @@ from .vault import revision, scan_vault, search, subject_files, ui_version
 LAST_PING = time.time()
 BYE_AT = None
 CLIENTS = set()      # ventanas abiertas escuchando cambios
-REV = {"v": "", "at": 0.0}
+REV = {"v": "", "next": 0.0}
+TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+         ".png": "image/png", ".ico": "image/x-icon"}
 
 
 def current_rev():
-    """Revisión del vault, calculada como mucho una vez por segundo para todas las ventanas."""
+    """Revisión del vault para todas las ventanas: una vez por segundo, o menos si recorrerlo cuesta mucho."""
     with S.LOCK:
-        if time.time() - REV["at"] > 0.9:
-            REV.update(v=revision(list_files()) if S.VAULT else "", at=time.time())
+        t = time.monotonic()
+        if t >= REV["next"]:
+            REV["v"] = revision(list_files()) if S.VAULT else ""
+            now = time.monotonic()
+            REV["next"] = now + min(10, max(0.9, 30 * (now - t)))
         return REV["v"]
 
 
@@ -123,15 +128,14 @@ class Handler(BaseHTTPRequestHandler):
             f = static_file(path)
             if not f:
                 return self._send(404, {"error": "not found"})
-            ctype = {".js": "text/javascript", ".css": "text/css", ".html": "text/html"}.get(f.suffix) or mimetypes.guess_type(f.name)[0]
-            return self._send(200, f.read_bytes(), f"{ctype}; charset=utf-8" if ctype.startswith("text/") else ctype)
+            return self._send(200, f.read_bytes(), TYPES.get(f.suffix, "application/octet-stream"))
         if path == "/api/ping":
             LAST_PING = time.time()
             return self._send(200, {"ok": True, "app": "agenda", "version": __version__})
         if path == "/api/data":
             LAST_PING = time.time()
             with S.LOCK:
-                return self._send(200, scan_vault() if S.VAULT else {"setup": True, "vaults": find_vaults(), "ui": ui_version(), "rev": ""})
+                return self._send(200, scan_vault() if S.VAULT else {**welcome(), "ui": ui_version()})
         if path == "/api/events":
             return self._events()
         if not S.VAULT:
@@ -215,6 +219,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(409, {"error": f"Falta un dato: {e.args[0]}"})
         except FileNotFoundError:
             self._send(409, {"error": "No encuentro esa nota. ¿La has movido o cambiado de nombre?"})
+        except Busy as e:
+            self._send(409, {"error": str(e)})
         except PermissionError as e:
             log(f"sin permiso: {e}")
             self._send(409, {"error": NO_ACCESS})
@@ -227,6 +233,7 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     request_queue_size = 128           # la ventana pide más de 20 ficheros a la vez; con los 5 de serie, Windows rechaza alguno
+    allow_reuse_address = os.name != "nt"      # en Windows dejaría arrancar dos Agendas en el mismo puerto
 
     def server_bind(self):
         TCPServer.server_bind(self)    # sin buscar el nombre del equipo, que en algunos Mac tarda varios segundos

@@ -36,7 +36,7 @@ Además:
 
 ## Empezar
 
-Necesitas [Python](https://www.python.org/downloads/) 3.10 o posterior.
+Necesitas [Python](https://www.python.org/downloads/) 3.10 o posterior y un navegador de 2024 o más nuevo (en Mac, Safari 17.5).
 
 1. Descarga el proyecto con **Code → Download ZIP** y descomprímelo, o clónalo:
 
@@ -123,6 +123,7 @@ Python sin dependencias en `agenda/` y JavaScript sin compilar en `web/`.
 ```
 python -m unittest
 node --test tests/interfaz.test.js
+npm install --no-save playwright && npx playwright install chromium && node tests/navegador.mjs chromium   # opcional: en un navegador de verdad
 ```
 
 Las propuestas y los avisos de fallos son bienvenidos en *Issues*.

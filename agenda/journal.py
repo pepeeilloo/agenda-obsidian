@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from . import state as S
-from .files import Tx, append_item, front, list_files, read_lines, rel, safe_path, section_bounds
+from .files import Tx, append_item, atomic_write, front, list_files, read_lines, rel, safe_path, section_bounds
 
 MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio",
          "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]
@@ -38,7 +38,7 @@ def ensure_daily(data):
         tpl = tpl.replace("{{date}}", d.isoformat()).replace("{{title}}", d.isoformat())
     else:
         tpl = "\n".join([*front("log"), f"# {titulo}", ""])
-    p.write_text(tpl, encoding="utf-8")
+    atomic_write(p, tpl.encode("utf-8"))
     return r
 
 

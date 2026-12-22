@@ -3,6 +3,7 @@ import os
 import re
 import shutil
 import tempfile
+import time
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -38,13 +39,14 @@ def list_files(folder=None):
             with os.scandir(stack.pop()) as it:
                 for e in it:
                     try:
+                        e.name.encode()        # en Linux puede haber nombres que no son texto: se saltan
                         if e.is_dir(follow_symlinks=False):
                             if not skip_dir(e.name):
                                 stack.append(e.path)
                         elif not e.name.startswith("."):
                             st = e.stat()
                             out.append((e.path, nfc(e.name), st.st_mtime_ns, st.st_size))
-                    except OSError:
+                    except (OSError, UnicodeEncodeError):
                         continue
         except OSError:
             continue
@@ -137,6 +139,23 @@ def restore(data):
     UNDO.append([(p, before, raw)])
 
 
+class Busy(Exception):
+    """Otro programa tiene la nota abierta y no deja escribir en ella."""
+
+
+def swap(tmp, p):
+    """os.replace, con paciencia: en Windows, el antivirus o la nube bloquean la nota unos instantes."""
+    for wait in (0.05, 0.1, 0.2, 0.4, None):
+        try:
+            return os.replace(tmp, p)
+        except PermissionError as e:
+            if os.name != "nt":
+                raise
+            if wait is None:
+                raise Busy(f"Otro programa tiene abierta «{os.path.basename(p)}» y no me deja guardar. Vuelve a intentarlo") from e
+            time.sleep(wait)
+
+
 def atomic_write(p, data):
     safety_copy(p)
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -148,9 +167,9 @@ def atomic_write(p, data):
             shutil.copymode(p, tmp)      # si no, en Mac y Linux la nota quedaría con otros permisos
         else:
             os.chmod(tmp, 0o644)
-        os.replace(tmp, p)
-    except OSError:
-        os.unlink(tmp)
+        swap(tmp, p)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
         raise
 
 
@@ -177,14 +196,26 @@ class Tx:
 
     def commit(self):
         entry = []
-        for p, (before, lines, nl, bom) in self.files.items():
-            after = encode(lines, nl, bom)
-            if after != before:
-                atomic_write(p, after)
-                entry.append((p, before, after))
+        try:
+            for p, (before, lines, nl, bom) in self.files.items():
+                after = encode(lines, nl, bom)
+                if after != before:
+                    atomic_write(p, after)
+                    entry.append((p, before, after))
+        except Exception:
+            put_back(entry)            # o se guarda todo o no se guarda nada
+            raise
         if entry:
             UNDO.append(entry)
             del UNDO[:-30]
+
+
+def put_back(entry):
+    for p, before, _after in reversed(entry):
+        if before is None:
+            p.unlink(missing_ok=True)  # la había creado la Agenda
+        else:
+            atomic_write(p, before)
 
 
 def undo(_data):
@@ -195,11 +226,7 @@ def undo(_data):
         if not p.exists() or p.read_bytes() != after:
             UNDO.pop()
             raise LookupError("La nota cambió en Obsidian; no se puede deshacer")
-    for p, before, _after in entry:
-        if before is None:
-            p.unlink()                 # la había creado la Agenda
-        else:
-            atomic_write(p, before)
+    put_back(entry)
     UNDO.pop()
 
 

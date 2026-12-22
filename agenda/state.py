@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import sys
 import threading
 import unicodedata
 from datetime import datetime
@@ -64,10 +65,22 @@ def merged(base, extra):
     return out
 
 
+def read_config():
+    if not CONFIG_PATH.exists():
+        return {}
+    try:
+        data = json.loads(CONFIG_PATH.read_text(encoding="utf-8-sig"))
+        if not isinstance(data, dict):
+            raise ValueError
+        return data
+    except ValueError:
+        sys.exit(f"No entiendo {CONFIG_PATH}: revisa las comas y las comillas.")
+
+
 def reload():
     """Lee config.json. Sin fichero o sin vault, la Agenda arranca en el asistente inicial."""
     global VAULT
-    data = json.loads(CONFIG_PATH.read_text(encoding="utf-8-sig")) if CONFIG_PATH.exists() else {}
+    data = read_config()
     CFG.clear()
     CFG.update(merged(DEFAULTS, data))
     VAULT = Path(CFG["vault"]).expanduser().resolve() if CFG["vault"] and Path(CFG["vault"]).expanduser().is_dir() else None
@@ -76,12 +89,12 @@ def reload():
 
 def save(changes):
     """Guarda en config.json solo lo que cambia; lo demás del fichero se queda como estaba."""
-    data = json.loads(CONFIG_PATH.read_text(encoding="utf-8-sig")) if CONFIG_PATH.exists() else {}
-    data = merged(data, changes)
+    data = merged(read_config(), changes)
     HOME.mkdir(parents=True, exist_ok=True)
     tmp = CONFIG_PATH.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp, CONFIG_PATH)
+    from .files import swap            # aquí dentro: files ya depende de este módulo
+    swap(tmp, CONFIG_PATH)
     reload()
 
 

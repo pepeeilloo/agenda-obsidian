@@ -1,4 +1,10 @@
 /* ---------- pintar ---------- */
+const PAGES = {hoy:renderHoy, week:renderWeek, month:renderMonth, tasks:renderBoard, progress:renderProgress, exams:renderExams, tests:renderTests};
+// Si una vista falla, se dice qué ha pasado: nunca una pantalla vacía
+function renderBroken(e){
+  const V = make(`<div class="noaccess"><h2>Esta vista ha fallado</h2><p>Tus tareas están a salvo. Recarga la página y, si sigue igual, copia el error y cuéntalo en GitHub.</p><p class="path">${esc(`${e.name}: ${e.message}`)}</p><button class="btn primary">Recargar</button> <button class="btn">Copiar el error</button></div>`), [a,b] = V.querySelectorAll("button");
+  a.onclick = () => location.reload(); b.onclick = () => copyText(`${view}: ${e.stack || e}\n${navigator.userAgent}`); return V;
+}
 // Sin permiso para leer las notas todo saldría vacío: mejor decir qué pasa y cómo se arregla
 function renderBlocked(){
   const V = make(`<div class="noaccess"><h2>No puedo leer tus notas</h2><p>El ordenador no me deja entrar en esta carpeta, por eso no sale nada. Tus tareas no se han borrado.</p><p class="path">${esc(DATA.settings.vault)}</p>${IS_MAC
@@ -15,7 +21,8 @@ function render(){
   const shut = !!closedDay(); document.body.classList.toggle("closed", view === "hoy" && shut); $("#tabs button").classList.toggle("shut", shut);
   $("#nav").hidden = view !== "week" && view !== "month";
   if (DATA.blocked){ document.body.classList.remove("closed"); $("#nav").hidden = true; return V.replaceChildren(renderBlocked()); }
-  V.replaceChildren(({hoy:renderHoy, week:renderWeek, month:renderMonth, tasks:renderBoard, progress:renderProgress, exams:renderExams, tests:renderTests}[view] || renderHoy)());
+  let page; try { page = (PAGES[view] || renderHoy)(); } catch(e){ console.error(e); page = renderBroken(e); }
+  V.replaceChildren(page);
   if (V.dataset.v === view) V.querySelectorAll(".list").forEach((x,i) => { if (ys[i]) x.scrollTop = ys[i]; }); V.dataset.v = view;
   if (had) $(".quickadd input")?.focus(); if (typing){ const i = $(".bar2 input"); i?.focus(); i?.setSelectionRange(caret, caret); }
   if ($("#dayDlg").open) renderDay(); if ($("#subj").open) renderSubject(); drawRun();
@@ -67,6 +74,7 @@ document.addEventListener("keydown", e => {
 });
 
 /* ---------- arranque ---------- */
+if (!window.CSS?.supports?.("color","light-dark(#fff,#000)"))document.body.prepend(make(`<div class="offline">Tu navegador es antiguo y la Agenda se verá mal. Actualízalo o usa otro.</div>`));
 load().then(() => { listen(); if (DATA.setup) return; remind(); if (F) tickFocus(); if (!store.get("agenda.welcomed3")){ store.set("agenda.welcomed3","1"); openHelp(); } });
 let minute = nowMin();
 setInterval(() => { if (F) tickFocus(); tickQuiz(); if (minute !== nowMin()){ minute = nowMin(); if (DATA.setup) return; remind(); if (view === "hoy" && !menuEl && !document.querySelector("dialog[open]")) render(); } }, 500);
