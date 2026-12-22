@@ -103,6 +103,11 @@ class Tasks(Base):
             self.assertEqual(self.call("/api/add", bad)[0], 409, bad)
         self.assertEqual(self.snap(), s0)
 
+    def test_rejects_half_typed_year(self):
+        code, out = self.call("/api/add", {"text": "Analítica final", "due": "0002-01-15"})
+        self.assertEqual(code, 409, out)
+        self.assertFalse([t for t in self.data()["tasks"] if t["text"] == "Analítica final"])
+
     def test_steps_conflict(self):
         t = self.find("Entregar la práctica")
         code, out = self.call("/api/update", {**self.ref(t), "block": "otra cosa", "subs": []})

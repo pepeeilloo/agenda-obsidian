@@ -66,7 +66,8 @@ def build_line(t):
 def check_fields(data):
     for k in ("due", "start"):
         if data.get(k):
-            datetime.strptime(data[k], "%Y-%m-%d")
+            if datetime.strptime(data[k], "%Y-%m-%d").year < 2000:
+                raise ValueError("Revisa el año de la fecha")
     if data.get("start") and not data.get("due"):
         raise ValueError("Un evento de varios días necesita fecha de fin")
     if data.get("start") and data["start"] > data["due"]:

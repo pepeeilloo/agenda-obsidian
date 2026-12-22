@@ -1,5 +1,9 @@
 # Cambios
 
+## 2.1.1
+
+- Corregido: al teclear una fecha a mano, la tarea se guardaba en el año 2 y no salía en su día.
+
 ## 2.1.0
 
 - Cerrar el día apaga «Hoy»: la pantalla pasa a ser esa noche, con tu frase, lo que hiciste y lo primero de mañana. Se puede cambiar la frase o volver a abrir el día. Pasada la medianoche se cierra el día anterior.

@@ -90,6 +90,10 @@ function parseTime(raw){
 }
 
 /* ---------- editor ---------- */
+// Al teclear una fecha, el navegador avisa antes de tiempo (año 0002, día a medias). Se espera a que esté entera.
+const halfDate = i => i.value ? i.value < "2000" : i.validity.badInput;
+document.addEventListener("change", e => { if (e.target.type === "date" && halfDate(e.target)) e.stopPropagation(); }, true);
+
 const ed = {task:null, kind:"", start:null, due:null, time:null, repeat:"", subs:[], notes:"", moreTimes:false, touched:{}};
 // Horas rápidas: las de siempre delante, el resto en «Más horas»
 const MAIN_TIMES = ["15:30","16:30","17:30"];
@@ -111,15 +115,22 @@ function renderEditorOpts(){
   $("#edTimeBox").hidden = multi; $("#edRepeatBox").hidden = multi || !ed.due;
   if (multi){
     const n = daysBetween(ed.start, ed.due) + 1;
-    const row = make(`<div class="range-row"><label>Desde <input type="date" id="edFrom" value="${ed.start}"></label><label>hasta <input type="date" id="edTo" value="${ed.due}" min="${ed.start}"></label><span class="hint" style="margin:0">${n > 0 ? plural(n,"día","días") : ""}</span></div>`);
-    row.querySelector("#edFrom").onchange = e => { const v = e.target.value; if (!v) return; const len = daysBetween(ed.start, ed.due); ed.start = v; ed.due = iso(addDays(parseISO(v), Math.max(len,0))); ed.touched.due = true; renderEditorOpts(); };
-    row.querySelector("#edTo").onchange = e => { ed.due = e.target.value || ed.start; ed.touched.due = true; renderEditorOpts(); };
+    const row = make(`<div class="range-row"><label>Desde <input type="date" id="edFrom" min="2000-01-01" value="${ed.start}"></label><label>hasta <input type="date" id="edTo" value="${ed.due}" min="${ed.start}"></label><span class="hint" style="margin:0">${n > 0 ? plural(n,"día","días") : ""}</span></div>`);
+    // Las casillas no se redibujan mientras se teclea: perderían el cursor
+    const [from,to] = row.querySelectorAll("input"), count = () => { const k = daysBetween(ed.start, ed.due) + 1; row.querySelector(".hint").textContent = k > 0 ? plural(k,"día","días") : ""; };
+    from.onchange = () => { const v = from.value; if (!v) return; const len = daysBetween(ed.start, ed.due); ed.start = to.min = v; ed.due = to.value = iso(addDays(parseISO(v), Math.max(len,0))); ed.touched.due = true; count(); };
+    to.onchange = () => { ed.due = to.value || ed.start; ed.touched.due = true; count(); };
     W.replaceChildren(opt("Un solo día", false, () => { ed.start = null; ed.touched.due = true; renderEditorOpts(); }), opt("Varios días", true, () => {}), row);
     return;
   }
   const opts = whenOptions(), known = opts.some(([,v]) => v === (ed.due || null));
-  const pick = make(`<label class="opt${!known ? " on" : ""}"><input type="date" aria-label="Otra fecha" value="${ed.due || ""}"></label>`);
-  pick.firstElementChild.onchange = e => { ed.due = e.target.value || null; ed.touched.due = true; renderEditorOpts(); };
+  const pick = make(`<label class="opt${!known ? " on" : ""}"><input type="date" min="2000-01-01" aria-label="Otra fecha" value="${ed.due || ""}"></label>`);
+  pick.firstElementChild.onchange = e => {      // sin redibujar la casilla: perdería el cursor a mitad de teclear
+    ed.due = e.target.value || null; ed.touched.due = true;
+    const at = opts.findIndex(([,v]) => v === ed.due), on = at < 0 ? pick : W.children[at];
+    [...W.children].forEach(b => { b.classList.toggle("on", b === on); if (b.matches("button")) b.setAttribute("aria-pressed", b === on); });
+    $("#edRepeatBox").hidden = !ed.due;
+  };
   const range = opt("Varios días", false, () => { ed.start = ed.due || todayISO(); ed.due = iso(addDays(parseISO(ed.start), 2)); ed.time = null; ed.repeat = ""; ed.touched.due = true; renderEditorOpts(); });
   range.title = "Para viajes, vacaciones o cualquier cosa que dure varios días";
   W.replaceChildren(...opts.map(([l,v]) => opt(l, (ed.due || null) === v, pickEd("due", v))), pick, range);
