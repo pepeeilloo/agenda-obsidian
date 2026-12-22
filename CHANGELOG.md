@@ -1,5 +1,9 @@
 # Cambios
 
+## 2.1.3
+
+- Si el ordenador no deja leer la carpeta de las notas, la Agenda lo dice y explica cómo dar permiso, en vez de salir vacía.
+
 ## 2.1.2
 
 Repaso para Mac:

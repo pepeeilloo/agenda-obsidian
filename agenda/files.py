@@ -18,6 +18,18 @@ def skip_dir(name):
     return name.startswith(".") or name in SKIP_DIRS or any(x.lower() in name.lower() for x in S.CFG.get("skip_folders", []) if x)
 
 
+def blocked():
+    """¿El sistema no deja leer la carpeta de las notas? En Mac pasa si la Terminal no tiene permiso."""
+    try:
+        with os.scandir(S.VAULT) as it:
+            next(it, None)
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
 def list_files(folder=None):
     """Todos los ficheros del vault (ruta, nombre, fecha, tamaño) sin abrir ninguno."""
     out, stack = [], [str(folder or S.VAULT)]

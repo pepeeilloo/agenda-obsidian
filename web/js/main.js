@@ -1,4 +1,12 @@
 /* ---------- pintar ---------- */
+// Sin permiso para leer las notas todo saldría vacío: mejor decir qué pasa y cómo se arregla
+function renderBlocked(){
+  const V = make(`<div class="noaccess"><h2>No puedo leer tus notas</h2><p>El ordenador no me deja entrar en esta carpeta, por eso no sale nada. Tus tareas no se han borrado.</p><p class="path">${esc(DATA.settings.vault)}</p>${IS_MAC
+    ? `<ol><li>Abre <b>Ajustes del Sistema → Privacidad y seguridad → Archivos y carpetas</b>.</li><li>Busca <b>Terminal</b> (o <b>Python</b>, si la abres con doble clic) y activa la carpeta donde están tus notas.</li><li>Cierra la Terminal del todo con <b>⌘Q</b> y vuelve a abrir la Agenda.</li></ol><p class="tip">Si no sale en la lista, añádela en «Acceso total al disco», en esa misma pantalla.</p>`
+    : `<p>Revisa los permisos de la carpeta y vuelve a probar.</p>`}<button class="btn primary">Volver a probar</button></div>`);
+  V.querySelector("button").onclick = async () => { await load(); if (DATA.blocked) toast("Sigo sin poder leer la carpeta", false); };
+  return V;
+}
 function render(){
   if (DATA.setup || !DATA.settings.focus) return;
   if (dragTask){ pendingRender = true; return; } pendingRender = false;
@@ -6,6 +14,7 @@ function render(){
   $("#tabs").querySelectorAll("button").forEach(b => b.dataset.v === view ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
   const shut = !!closedDay(); document.body.classList.toggle("closed", view === "hoy" && shut); $("#tabs button").classList.toggle("shut", shut);
   $("#nav").hidden = view !== "week" && view !== "month";
+  if (DATA.blocked){ document.body.classList.remove("closed"); $("#nav").hidden = true; return V.replaceChildren(renderBlocked()); }
   V.replaceChildren(({hoy:renderHoy, week:renderWeek, month:renderMonth, tasks:renderBoard, progress:renderProgress, exams:renderExams, tests:renderTests}[view] || renderHoy)());
   if (V.dataset.v === view) V.querySelectorAll(".list").forEach((x,i) => { if (ys[i]) x.scrollTop = ys[i]; }); V.dataset.v = view;
   if (had) $(".quickadd input")?.focus(); if (typing){ const i = $(".bar2 input"); i?.focus(); i?.setSelectionRange(caret, caret); }

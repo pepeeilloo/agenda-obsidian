@@ -149,6 +149,22 @@ class Tasks(Base):
         self.ok("/api/add", {"text": "Dos"})
         self.assertEqual(inbox.stat().st_mode & 0o777, 0o664)
 
+    def test_says_when_it_cannot_read(self):
+        self.assertFalse(self.data()["blocked"])
+        with mock.patch("agenda.files.os.scandir", side_effect=PermissionError):
+            d = self.data()
+        self.assertEqual((d["blocked"], d["tasks"]), (True, []))
+
+    @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 0)() == 0, "permisos de Mac y Linux")
+    def test_says_when_the_folder_is_closed(self):
+        mode = self.vault.stat().st_mode
+        self.vault.chmod(0)
+        try:
+            self.assertTrue(self.data()["blocked"])
+        finally:
+            self.vault.chmod(mode)
+        self.assertTrue(self.data()["tasks"])
+
     def test_opening_twice(self):
         """Con la Agenda ya abierta, --open enseña la que hay en vez de fallar por el puerto."""
         with mock.patch.dict(state.CFG, {"port": self.srv.server_port}), mock.patch("sys.argv", ["server.py", "--open"]), \
