@@ -25,6 +25,7 @@ Además:
 - **Rewind** (tecla `V`): tu semana o tu mes, con la frase de cada día y lo que estudiaste.
 - **Temporizador** con sonido de fondo, **hábitos**, tareas que se repiten y pasos dentro de cada tarea.
 - **Buscador** (`Ctrl+K`) de notas, PDF, tareas y funciones.
+- **Plan de estudio con un chat:** te hace unas preguntas, escribe el texto para ChatGPT, Claude o Gemini y añade al calendario el `.ics` que te devuelva.
 - **Calendarios `.ics`:** importa los de tu universidad y exporta el tuyo.
 - **Tema claro y oscuro, con seis fondos**, y `Ctrl+Z` para deshacer cualquier cambio.
 

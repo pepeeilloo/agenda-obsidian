@@ -6,7 +6,7 @@ let COLORS = {};   // asignatura -> color, desde los ajustes
 const KCOLOR = {examen:"#f0695c", entrega:"#f39332", clase:"#4b97f5", personal:"#8d9ad0", estudio:"#9b7ff8", "":"#8d9ad0"};
 let FOCUS_MIN = 45, BREAK_MIN = 10;
 
-const ICON = {left:"M15 5l-7 7 7 7", right:"M9 5l7 7-7 7", x:"M6 6l12 12M18 6L6 18", check:"M5 12.5l4.5 4.5L19 7.5", play:"M8 5.5v13l10.5-6.5z",
+const ICON = {cal:"M5 6h14v14H5zM5 10.5h14M9 3.5V8M15 3.5V8M9 15h6", left:"M15 5l-7 7 7 7", right:"M9 5l7 7-7 7", x:"M6 6l12 12M18 6L6 18", check:"M5 12.5l4.5 4.5L19 7.5", play:"M8 5.5v13l10.5-6.5z",
   search:"M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM15.5 15.5L20 20", note:"M6 3.5h8l4 4v13H6zM9 12h6M9 16h4", pdf:"M6 3.5h8l4 4v13H6zM14 3.5v4h4",
   sun:"M12 16a4 4 0 100-8 4 4 0 000 8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4", moon:"M19.5 14.5A8 8 0 019.5 4.5a8 8 0 1010 10z",
   auto:"M12 4a8 8 0 100 16zM12 4a8 8 0 010 16", help:"M9.3 9a2.8 2.8 0 115 1.8c-.8.9-2.2 1.3-2.2 2.8M12 17.2v.1", plus:"M12 5v14M5 12h14", tomorrow:"M4 12h13M12 6.5l5.500 5.500-5.500 5.500M20.500 5v14",

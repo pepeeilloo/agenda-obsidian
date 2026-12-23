@@ -1,5 +1,10 @@
 # Cambios
 
+## 2.4.0
+
+- **Más → Crear un plan de estudio:** la Agenda te pregunta asignaturas, fechas, contenidos y horarios, y escribe un texto para pegarlo en ChatGPT, Claude, Gemini o el chat que uses. Rellena sola lo que ya sabe.
+- Trae la respuesta, como archivo `.ics` o pegada, y la Agenda la revisa antes de añadirla: avisa de las sesiones que caen después del examen, se pisan o quedan fuera de tus horas.
+
 ## 2.3.0
 
 **La Agenda ya es una app.** Descárgala, ábrela y listo: sin instalar Python y sin la Terminal.

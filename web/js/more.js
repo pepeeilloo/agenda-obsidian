@@ -36,7 +36,7 @@ function taskMenu(t, e){
 }
 const moreItems = () => [
   {ic:"shuffle", t:"Reorganizar el estudio", k:"R", go:() => openPlan()}, {ic:"moon", t:"Cerrar el día", k:"C", go:openClose}, {ic:"rewind", t:"Rewind de la semana y del mes", k:"V", go:() => openRewind()}, {ic:"bulb", t:"Apuntar una idea", k:"I", go:openIdea}, "-",
-  {ic:"quiz", t:"Crear un test", go:() => openNewTest()}, {ic:"copy", t:"Copiar cómo voy", go:async () => { await copyText(progressText()); toast("Copiado. Pégalo donde quieras", false); }}, "-",
+  {ic:"quiz", t:"Crear un test", go:() => openNewTest()}, {ic:"cal", t:"Crear un plan de estudio", go:() => openChatPlan()}, {ic:"copy", t:"Copiar cómo voy", go:async () => { await copyText(progressText()); toast("Copiado. Pégalo donde quieras", false); }}, "-",
   {ic:"star", t:"Hábitos", go:openHabits}, {ic:"phone", t:"Calendario del móvil", go:openCalendar}, {ic:"gear", t:"Ajustes", k:",", go:() => openSettings()}, {ic:"help", t:"Ayuda", k:"?", go:openHelp}, {ic:"down", t:"Buscar actualizaciones", go:openUpdate},
 ];
 

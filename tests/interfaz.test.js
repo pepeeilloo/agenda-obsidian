@@ -130,6 +130,32 @@ test("la luna sale en su fase", () => {
   const nueva = box.API.moonPhase(new Date("2027-01-07T20:24Z")); assert.ok(Math.min(nueva, 1 - nueva) < .03);
 });
 
+// Plan de estudio con un chat
+const chatPlan = require("../web/js/studyplan.js");
+const plan = o => ({items:[{on:true, name:"Física", date:"2030-03-08", time:"09:00", topics:"- Tema 1, ondas\nTema 2", level:"low"}, {on:true, name:"Física II", date:"2030-03-12", time:"", topics:"", level:"mid"}, {on:false, name:"Química", date:"2030-04-01", time:"", topics:"", level:"mid"}],
+  days:[1,2,3,4,5], slots:["17:00","10:30","11:00"], max:2, minutes:45, review:true, mock:false, calm:true, extra:"", ...o});
+test("los huecos del plan respetan días, horas ocupadas y exámenes", () => {
+  const f = chatPlan.free(plan(), ctx({busy:{"2030-03-05":["10:15"]}}));
+  assert.deepEqual(f.map(d => d.day), ["2030-03-04","2030-03-05","2030-03-06","2030-03-07","2030-03-11"]);      // ni finde, ni el día del examen
+  assert.deepEqual(f[0].slots, ["10:30","17:00"]); assert.deepEqual(f[1].slots, ["17:00"]);
+  const g = chatPlan.free(plan(), ctx({planned:{"2030-03-04":1, "2030-03-05":2}})); assert.equal(g[0].cap, 1); assert.equal(g[1].day, "2030-03-06");      // lo ya puesto cuenta
+});
+test("el texto para el chat lleva solo lo elegido", () => {
+  const s = plan(), t = chatPlan.prompt(s, chatPlan.free(s, ctx()));
+  assert.match(t, /viernes 2030-03-08 a las 09:00/); assert.match(t, /  - Tema 1, ondas\n  - Tema 2/); assert.match(t, /2030-03-04 \(lunes\): 10:30, 17:00/); assert.match(t, /floja/); assert.match(t, /SUMMARY:Física · Tema 1\\, ondas/); assert.match(t, /DTEND:20300304T111500/);
+  assert.ok(!/Química|simulacro|undefined|null/.test(t));
+});
+test("saca el calendario de la respuesta de un chat", () => {
+  const cal = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:A\nEND:VEVENT\nEND:VCALENDAR";
+  assert.deepEqual(chatPlan.pick("Claro:\n```ics\n" + cal + "\n```\nHe dejado fuera…"), {ics:cal, cut:false});
+  assert.deepEqual(chatPlan.pick(cal.replace(/^/gm, "    ").replace(/\n/g, " \r\n")), {ics:cal, cut:false});
+  assert.equal(chatPlan.pick(cal.slice(0,-14)).cut, true); assert.equal(chatPlan.pick("no puedo crear archivos").ics, "");
+});
+test("avisa de las sesiones que no cuadran", () => {
+  const s = plan(), x = (text, due, time) => ({text, due, time}), r = chatPlan.check([x("Física · Tema 1","2030-03-05","10:30"), x("Física · Tema 2","2030-03-05","10:30"), x("fisica · Tema 3","2030-03-08","10:30"), x("Física II · Repaso examen","2030-03-11","10:30"), x("Física II · Tema 1","2030-03-01","10:30"), x("Física II · Tema 1","2030-03-06","20:00")], s, chatPlan.free(s, ctx()), "2030-03-04");
+  assert.deepEqual(r.map(e => [e.bad, e.note]), [[false,""],[true,"a la misma hora que otra"],[true,"no es antes del examen"],[false,""],[true,"ya ha pasado"],[false,"fuera de tus huecos"]]); assert.ok(r.every(e => e.kind === "estudio"));
+});
+
 // Todos los ficheros comparten un mismo espacio de nombres: ninguno puede faltar en index.html ni repetir un nombre de otro
 test("index.html carga todos los ficheros y ningún nombre choca", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "web", "index.html"), "utf8"), order = [...html.matchAll(/src="\/js\/([\w-]+\.js)"/g)].map(m => m[1]);

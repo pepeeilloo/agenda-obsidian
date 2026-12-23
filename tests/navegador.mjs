@@ -85,9 +85,20 @@ try {
       assert.ok(s.text > 40 && s.w > 200 && (v !== "week" || s.trip) && s.h > 200 && s.over <= 0 && !s.bad, `${v}: ${JSON.stringify(s)}`);
       if (process.env.SHOTS) await p.screenshot({path:join(process.env.SHOTS, `${name}-${colorScheme}-${width}-${v}.png`)});
     }
-    for (const open of ["openEditor()","openPlan()","openPal()","openHelp()","openSettings()","openUpdate()","openCalendar()","openHabits()","openIdea()","openNewTest()","openRewind('week')","openRewind('month')","openSubject(DATA.subjects[0].id)","openDay(todayISO())","openTest(DATA.tests[0])","startFocus()"]){
+    for (const open of ["openEditor()","openPlan()","openPal()","openHelp()","openSettings()","openUpdate()","openCalendar()","openHabits()","openIdea()","openNewTest()","openChatPlan()","openRewind('week')","openRewind('month')","openSubject(DATA.subjects[0].id)","openDay(todayISO())","openTest(DATA.tests[0])","startFocus()"]){
       await p.evaluate(open); await wait(250); assert.ok(await p.evaluate(() => { const d = document.querySelector("dialog[open]"); return d && d.getBoundingClientRect().height > 80 && d.innerText.length > 5; }), open); await closeAll(p);
     }
+    assert.deepEqual(errs, []); await p.close();
+  });
+  await step("plan de estudio con un chat, de las preguntas al calendario", async () => {
+    const p = await browser.newPage({locale:"es-ES"}), errs = watch(p); await p.goto(demo); await p.waitForFunction(() => DATA.tasks.length > 5); await wait(400); await closeAll(p);
+    await p.evaluate(() => openChatPlan()); const next = p.locator("#anyIn .next");
+    await p.fill("#anyIn .fld input", "Latín"); await p.keyboard.press("Enter"); await next.click(); await next.click(); assert.match(await p.innerText("#anyIn .note"), /Falta la fecha de Latín/);
+    await p.locator("#anyIn .ln", {hasText:"Latín"}).locator("[type=date]").fill(day(20)); await next.click(); await p.locator("#anyIn .cpt", {hasText:"Latín"}).locator("textarea").fill("Declinaciones"); await next.click(); await next.click(); await next.click();
+    const text = await p.inputValue("#anyIn .cpx textarea"); assert.match(text, /### Latín[^#]+  - Declinaciones/); await next.click();
+    const f = await p.evaluate(() => cpFree()[0]), at = f.day.replace(/-/g,"") + "T" + f.slots[0].replace(":","") + "00";
+    await p.fill("#anyIn .pane textarea", "Aquí va:\n```\nBEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:" + at + "\nSUMMARY:Latín · Declinaciones\nEND:VEVENT\nEND:VCALENDAR\n```");
+    await p.click("#anyIn .icl .btn"); await p.waitForFunction(() => DATA.tasks.some(t => t.text === "Latín · Declinaciones" && t.kind === "estudio") && DATA.tasks.some(t => t.text === "Latín · Examen" && t.kind === "examen"));
     assert.deepEqual(errs, []); await p.close();
   });
   await step("cerrar el día apaga Hoy", async () => {
