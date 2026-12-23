@@ -1,5 +1,10 @@
 # Cambios
 
+## 2.5.1
+
+- **Arreglado: la Agenda no se abría en un ordenador donde nunca se había usado.** Salía un error al terminar de instalarla. Si te pasó, instala esta versión encima.
+- Si algo falla al abrirla, lo explica con un mensaje claro.
+
 ## 2.5.0
 
 **En Windows, la Agenda tiene su propia ventana.** Sale con su nombre y su icono, no como Microsoft Edge.

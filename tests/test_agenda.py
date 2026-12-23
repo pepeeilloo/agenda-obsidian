@@ -300,6 +300,15 @@ class Tasks(Base):
             curl.side_effect, curl.return_value = None, b"<html>"
             self.assertEqual(self.call("/api/version", {})[0], 409)
 
+    def test_first_time(self):
+        """Recién instalada no existe la carpeta de ajustes: hay que crearla antes de arrancar el servidor en ella."""
+        from agenda import desktop
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(state, "HOME", Path(d) / "aún" / "no existe"), \
+                mock.patch.object(desktop, "version_at", side_effect=[None, "9"]), mock.patch.object(desktop, "show") as show, \
+                mock.patch.object(desktop.subprocess, "Popen", side_effect=lambda *a, cwd, **k: self.assertTrue(Path(cwd).is_dir())) as go:
+            desktop.open_agenda(["servidor"])
+        self.assertTrue(go.called and show.called)
+
     def test_window_prefs(self):
         """La ventana de Windows recibe lo que había en el navegador; los demás no guardan nada."""
         from agenda import window

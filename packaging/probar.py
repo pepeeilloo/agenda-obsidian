@@ -54,15 +54,6 @@ def copies():
     return len(out.split()) if MAC else out.count("Agenda.exe")
 
 
-# Quien ya usaba la Agenda desde la carpeta del proyecto
-old, notes = home / "agenda-obsidian", home / "Mis notas"
-for d in (old, notes):
-    d.mkdir(exist_ok=True)
-(old / "Agenda.pyw").write_text("", encoding="utf-8")
-(notes / "Tareas.md").write_text("- [ ] Analítica final #examen 📅 2031-01-15\n", encoding="utf-8")
-(old / "config.json").write_text(json.dumps({"vault": str(notes), "subjects": [{"id": "ana", "name": "Química Analítica", "short": "Ana", "color": "#4b97f5", "aliases": []}]}), encoding="utf-8")
-(old / "repaso.json").write_text("{}", encoding="utf-8")
-
 feed = Path("feed").resolve()
 feed.mkdir(exist_ok=True)
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(feed)))
@@ -142,8 +133,40 @@ def launch():
         subprocess.Popen([str(EXE)], env=env)
 
 
+print("Alguien que nunca la ha usado")
+notes = home / "Mis notas"
+assert not DATA.exists() or not MAC, "la carpeta de ajustes ya estaba"
+if MAC:
+    launch()                           # en Windows la abre el instalador
+version(WANT)
+assert call("/api/data").get("setup"), "no sale la bienvenida"
+if not MAC:
+    launch()
+    until(lambda: js("DATA.setup") is True, "que la ventana enseñe la bienvenida")
+    photo("bienvenida")
+r = call("/api/setup", {"vault": "", "subjects": [{"name": "Física"}]})
+assert r.get("ok") and (home / "Agenda").is_dir(), r
+r = call("/api/add", {"text": "Mi primera tarea", "due": "2031-01-16"})
+assert r.get("ok") and [x["text"] for x in call("/api/data")["tasks"]] == ["Mi primera tarea"], r
+print("  se abre, crea la carpeta y guarda su primera tarea")
+subprocess.run(["pkill", "-f", str(EXE)] if MAC else ["taskkill", "/F", "/T", "/IM", "Agenda.exe"], stdout=subprocess.DEVNULL)
+until(lambda: copies() == 0, "cerrar la Agenda")
+time.sleep(2)
+for d in (DATA, home / "Agenda"):
+    shutil.rmtree(d)
+
+# Quien ya usaba la Agenda desde la carpeta del proyecto
+old = home / "agenda-obsidian"
+for d in (old, notes):
+    d.mkdir(exist_ok=True)
+(old / "Agenda.pyw").write_text("", encoding="utf-8")
+(notes / "Tareas.md").write_text("- [ ] Analítica final #examen 📅 2031-01-15\n", encoding="utf-8")
+(old / "config.json").write_text(json.dumps({"vault": str(notes), "subjects": [{"id": "ana", "name": "Química Analítica", "short": "Ana", "color": "#4b97f5", "aliases": []}]}), encoding="utf-8")
+(old / "repaso.json").write_text("{}", encoding="utf-8")
+
 print("Abrir")
 if not MAC:                            # quien actualiza desde Edge: la Agenda guarda lo que había en el navegador
+    subprocess.Popen([str(EXE), "--sin-ventana"], env=env)
     version(WANT)
     call("/api/prefs", {"keep": {"agenda.goal": "9", "agenda.welcomed3": "1", "otra": "x"}})
 launch()

@@ -9,5 +9,10 @@ if "--servidor" in sys.argv:
     from agenda.web import main
     main()
 else:
-    from agenda.desktop import open_agenda
-    open_agenda([sys.executable, "--servidor"])
+    from agenda.desktop import alert, open_agenda
+    try:
+        open_agenda([sys.executable, "--servidor"])
+    except Exception as e:  # noqa: BLE001
+        from agenda.state import HOME, log
+        log(f"ERROR al abrir: {type(e).__name__}: {e}")
+        alert(f"No se pudo abrir la Agenda.\n\n{e}\n\nMás detalles en:\n{HOME / 'agenda.log'}")

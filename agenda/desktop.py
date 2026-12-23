@@ -75,6 +75,7 @@ def open_agenda(command):
         else:
             alert(f"Ya hay otra Agenda abierta (la versión {there}).\n\nCierra su ventana del navegador, espera unos segundos y vuelve a abrir esta.")
     if not there:
+        S.HOME.mkdir(parents=True, exist_ok=True)              # la primera vez no existe
         subprocess.Popen(command, cwd=S.HOME, **detached())
         for _ in range(100):
             time.sleep(0.2)
