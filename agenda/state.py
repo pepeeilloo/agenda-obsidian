@@ -9,7 +9,22 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent                 # el código
-HOME = Path(os.environ.get("AGENDA_HOME") or ROOT).resolve()  # tus ajustes, copias y registro de errores
+
+
+def data_home():
+    """Tus ajustes, copias y registro de errores: junto al código o, en la app descargable, donde no se pierdan al actualizar."""
+    if os.environ.get("AGENDA_HOME"):
+        return Path(os.environ["AGENDA_HOME"])
+    if not getattr(sys, "frozen", False):
+        return ROOT
+    if sys.platform == "darwin":
+        return Path.home() / "Library/Application Support/Agenda"
+    if os.name == "nt":
+        return Path(os.environ.get("APPDATA") or Path.home()) / "Agenda"
+    return Path.home() / ".local/share/agenda"
+
+
+HOME = data_home().resolve()
 CONFIG_PATH = HOME / "config.json"
 LOCK = threading.RLock()
 
@@ -52,6 +67,7 @@ VAULT = None          # Path del vault, o None mientras no se elige uno
 
 def log(msg):
     try:
+        HOME.mkdir(parents=True, exist_ok=True)
         with open(HOME / "agenda.log", "a", encoding="utf-8") as f:
             f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S}  {msg}\n")
     except OSError:

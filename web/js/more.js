@@ -37,8 +37,28 @@ function taskMenu(t, e){
 const moreItems = () => [
   {ic:"shuffle", t:"Reorganizar el estudio", k:"R", go:() => openPlan()}, {ic:"moon", t:"Cerrar el día", k:"C", go:openClose}, {ic:"rewind", t:"Rewind de la semana y del mes", k:"V", go:() => openRewind()}, {ic:"bulb", t:"Apuntar una idea", k:"I", go:openIdea}, "-",
   {ic:"quiz", t:"Crear un test", go:() => openNewTest()}, {ic:"copy", t:"Copiar cómo voy", go:async () => { await copyText(progressText()); toast("Copiado. Pégalo donde quieras", false); }}, "-",
-  {ic:"star", t:"Hábitos", go:openHabits}, {ic:"phone", t:"Calendario del móvil", go:openCalendar}, {ic:"gear", t:"Ajustes", k:",", go:() => openSettings()}, {ic:"help", t:"Ayuda", k:"?", go:openHelp},
+  {ic:"star", t:"Hábitos", go:openHabits}, {ic:"phone", t:"Calendario del móvil", go:openCalendar}, {ic:"gear", t:"Ajustes", k:",", go:() => openSettings()}, {ic:"help", t:"Ayuda", k:"?", go:openHelp}, {ic:"down", t:"Buscar actualizaciones", go:openUpdate},
 ];
+
+/* ---------- versión nueva ---------- */
+async function openUpdate(){
+  const D = openAny("Actualizar la Agenda", `<p class="up">Buscando…</p><div class="foot"><div class="sp"></div><button type="button" class="btn ghost no">Cerrar</button><button type="button" class="btn primary ok" hidden></button></div>`), T = D.querySelector(".up"), ok = D.querySelector(".ok"), no = D.querySelector(".no");
+  no.onclick = () => $("#any").close();
+  try {
+    const r = await api("/api/version", {});
+    if (!r.newer){ T.textContent = `Tienes la última versión, la ${r.current}.`; return; }
+    ok.hidden = false;
+    if (!r.auto){ T.textContent = `Hay una versión nueva, la ${r.latest}. Tienes la ${r.current}.`; ok.textContent = "Verla en GitHub"; ok.onclick = () => window.open(r.page, "_blank", "noopener"); return; }
+    T.textContent = `Hay una versión nueva, la ${r.latest}. Tienes la ${r.current}. Tus tareas y ajustes se quedan como están.`; ok.textContent = "Actualizar";
+    ok.onclick = async () => {
+      ok.disabled = no.disabled = true; T.textContent = "Descargando e instalando. Puede tardar unos minutos; no cierres esta ventana.";
+      try { await api("/api/install", {}); } catch(e){ T.textContent = e.message; ok.disabled = no.disabled = false; ok.textContent = "Descargarla de GitHub"; ok.onclick = () => window.open(r.page, "_blank", "noopener"); return; }
+      T.textContent = "Abriendo la versión nueva…";
+      for (let i = 0; i < 120; i++){ await new Promise(f => setTimeout(f, 1000)); try { if ((await api("/api/ping")).version !== r.current) return location.reload(); } catch {} }
+      T.textContent = "Está instalada, pero no se ha abierto sola. Cierra esta ventana y abre la Agenda con su icono."; no.disabled = false;
+    };
+  } catch(e){ T.textContent = e.message; }
+}
 
 /* ---------- ventana para todo lo pequeño ---------- */
 function openAny(title, html, cls=""){
@@ -136,10 +156,11 @@ function openSettings(tab){
 /* ---------- primer arranque ---------- */
 function openSetup(){
   document.body.classList.add("setup"); if ($("#any").open) return;
-  const D = openAny("Bienvenida a tu Agenda", `<p>La Agenda guarda todo en notas de texto, dentro de tu vault de Obsidian. Nada sale de tu ordenador.</p>${DATA.lost ? `<p><b>No encuentro la carpeta de antes.</b> Si la has movido, pon su sitio nuevo. Si está en un disco externo, conéctalo y recarga.</p>` : ""}<h3>¿Dónde están tus notas?</h3><div class="vl">${DATA.vaults.map(v => `<button type="button" class="opt" data-v="${esc(v)}">${esc(v.split(/[\\/]/).pop())}</button>`).join("")}</div><input class="big-input" placeholder="Ruta de la carpeta" aria-label="Ruta de la carpeta" value="${esc(DATA.lost || DATA.vaults[0] || "")}">
+  const D = openAny("Bienvenida a tu Agenda", `<p>La Agenda guarda todo en notas de texto, en una carpeta tuya o en tu vault de Obsidian. Nada sale de tu ordenador.</p>${DATA.lost ? `<p><b>No encuentro la carpeta de antes.</b> Si la has movido, pon su sitio nuevo. Si está en un disco externo, conéctalo y recarga.</p>` : ""}<h3>¿Dónde están tus notas?</h3><div class="vl">${DATA.vaults.map(v => `<button type="button" class="opt" data-v="${esc(v)}">${esc(v.split(/[\\/]/).pop())}</button>`).join("")}<button type="button" class="opt pick">Elegir carpeta…</button></div><input class="big-input" placeholder="Déjalo vacío y te creo una carpeta" aria-label="Ruta de la carpeta" value="${esc(DATA.lost || DATA.vaults[0] || "")}"><p class="tip">Si no tienes notas todavía, déjalo vacío: crearé la carpeta «Agenda» en tu carpeta personal.</p>
     <h3>¿Qué asignaturas tienes?</h3><input class="big-input" placeholder="Cálculo, Física, Programación" aria-label="Asignaturas, separadas por comas" value="${esc((DATA.names || []).join(", "))}"><p class="tip">Separadas por comas. Luego puedes cambiarlas en Ajustes.</p><div class="foot"><button type="button" class="btn ghost demo">Probar con datos de ejemplo</button><div class="sp"></div><button type="button" class="btn primary ok">Empezar</button></div>`), [p,s] = D.querySelectorAll("input");
   D.querySelector(".x").hidden = true;
   D.querySelectorAll("[data-v]").forEach(b => b.onclick = () => p.value = b.dataset.v);
+  const pick = D.querySelector(".pick"); pick.onclick = async () => { pick.disabled = true; try { const r = await api("/api/pickfolder", {}); if (r.path) p.value = r.path; } catch(e){ toast(e.message, false); } pick.disabled = false; };
   const go = async body => { try { await api("/api/setup", body); $("#any").close(); document.body.classList.remove("setup"); await load(); openHelp(); } catch(e){ toast(e.message, false); } };
   D.querySelector(".ok").onclick = () => go({vault:p.value, subjects:s.value.split(",").map(x => ({name:x.trim()})).filter(x => x.name)});
   D.querySelector(".demo").onclick = () => go({demo:true});

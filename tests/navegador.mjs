@@ -34,7 +34,7 @@ try {
   writeFileSync(join(notes, "Química Analítica", "Química Analítica.md"), "# Química Analítica\n"); writeFileSync(join(notes, "Química Analítica", "Tema 1.pdf"), "%PDF-1.4");
   const page = await browser.newPage({locale:"es-ES", viewport:{width:1280, height:760}}), errors = watch(page), Y = new Date().getFullYear() + 1;
   await step("primer arranque", async () => {
-    await page.goto(URL); const I = page.locator("#any input"); await I.nth(0).fill(notes); await I.nth(1).fill("Química Analítica, Física");
+    await page.goto(URL); await page.waitForSelector("#any .pick"); const I = page.locator("#any input"); await I.nth(0).fill(notes); await I.nth(1).fill("Química Analítica, Física");
     await page.click("#any .ok"); await page.waitForFunction(() => DATA.subjects?.length === 2); await wait(400); await closeAll(page);
   });
   const add = async (text, date, kind) => {
@@ -78,13 +78,14 @@ try {
   await fetch(demo + "api/add", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({text:"Viaje a Oporto", start:day(0), due:day(2)})});
   for (const [colorScheme, width, height] of [["light",1440,900],["dark",1280,640],["light",900,700]]) await step(`todas las vistas, ${colorScheme} ${width}×${height}`, async () => {
     const p = await browser.newPage({locale:"es-ES", colorScheme, viewport:{width, height}}), errs = watch(p);
+    await p.route("**/api/version", r => r.fulfill({json:{current:"1.0.0", latest:"2.0.0", newer:true, auto:true, page:""}}));      // sin salir a internet
     await p.goto(demo); await p.waitForFunction(() => DATA.tasks.length > 5); await wait(400); await closeAll(p);
     for (const v of VIEWS){
       await go(p, v); const s = await p.evaluate(() => { const V = document.querySelector("#view"), w = Math.max(...[...V.children].map(x => x.getBoundingClientRect().width)); return {trip:document.querySelector(".lane")?.innerText.includes("Oporto") && document.querySelector(".lane").getBoundingClientRect().height > 15, text:V.innerText.length, w, h:V.getBoundingClientRect().height, over:document.documentElement.scrollWidth - innerWidth, bad:!!V.querySelector(".noaccess")}; });
       assert.ok(s.text > 40 && s.w > 200 && (v !== "week" || s.trip) && s.h > 200 && s.over <= 0 && !s.bad, `${v}: ${JSON.stringify(s)}`);
       if (process.env.SHOTS) await p.screenshot({path:join(process.env.SHOTS, `${name}-${colorScheme}-${width}-${v}.png`)});
     }
-    for (const open of ["openEditor()","openPlan()","openPal()","openHelp()","openSettings()","openCalendar()","openHabits()","openIdea()","openNewTest()","openRewind('week')","openRewind('month')","openSubject(DATA.subjects[0].id)","openDay(todayISO())","openTest(DATA.tests[0])","startFocus()"]){
+    for (const open of ["openEditor()","openPlan()","openPal()","openHelp()","openSettings()","openUpdate()","openCalendar()","openHabits()","openIdea()","openNewTest()","openRewind('week')","openRewind('month')","openSubject(DATA.subjects[0].id)","openDay(todayISO())","openTest(DATA.tests[0])","startFocus()"]){
       await p.evaluate(open); await wait(250); assert.ok(await p.evaluate(() => { const d = document.querySelector("dialog[open]"); return d && d.getBoundingClientRect().height > 80 && d.innerText.length > 5; }), open); await closeAll(p);
     }
     assert.deepEqual(errs, []); await p.close();

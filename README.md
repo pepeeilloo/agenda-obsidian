@@ -1,6 +1,6 @@
 # Agenda para Obsidian
 
-Una agenda de estudio que vive en tu ordenador y guarda todo en tu vault de Obsidian. Sin cuenta, sin nube y sin instalar librerías: solo hace falta Python.
+Una agenda de estudio que vive en tu ordenador y guarda todo en tu vault de Obsidian. Sin cuenta y sin nube: se descarga, se abre y listo.
 
 ![Vista Hoy: el cielo marca la hora y debajo está lo que toca](docs/hoy.jpg)
 
@@ -36,32 +36,53 @@ Además:
 
 ## Empezar
 
-Necesitas [Python](https://www.python.org/downloads/) 3.10 o posterior y un navegador de 2024 o más nuevo (en Mac, Safari 17.5).
+| | |
+|---|---|
+| **Mac** (Intel o Apple Silicon) | **[Descargar Agenda-Mac.dmg](https://github.com/pepeeilloo/agenda-obsidian/releases/latest/download/Agenda-Mac.dmg)** |
+| **Windows** 10 u 11 | **[Descargar Agenda-Windows.exe](https://github.com/pepeeilloo/agenda-obsidian/releases/latest/download/Agenda-Windows.exe)** |
+| **Linux** | [Desde el código](#desde-el-código) |
 
-1. Descarga el proyecto con **Code → Download ZIP** y descomprímelo, o clónalo:
+No hay que instalar nada más. Solo necesitas un navegador de 2024 o más nuevo (en Mac, Safari 17.5).
 
-   ```
-   git clone https://github.com/pepeeilloo/agenda-obsidian.git
-   ```
+### En Mac
 
-2. Ábrelo:
-   - **Windows:** doble clic en `Agenda.pyw`. Se abre en su propia ventana.
-   - **Mac y Linux:** `python3 server.py --open`. Se abre en el navegador.
-   - **Mac, con icono:** `python3 server.py --icono` una sola vez. Te deja la Agenda en el escritorio y desde entonces se abre con doble clic, sin la Terminal. Si mueves la carpeta del proyecto, repítelo.
+1. Abre el archivo descargado y arrastra **Agenda** a **Aplicaciones**.
+2. Ábrela desde Aplicaciones. La primera vez el Mac dirá que no puede comprobar quién la ha hecho: pulsa **OK** o **Aceptar**, no «Trasladar a la papelera».
+3. Ve a **Ajustes del Sistema → Privacidad y seguridad**, baja hasta el final y pulsa **Abrir igualmente**. Solo hace falta una vez.
 
-3. Elige la carpeta de tu vault y escribe tus asignaturas. Si solo quieres mirar, pulsa **Probar con datos de ejemplo**.
+El aviso sale porque la app no está registrada en Apple, que cobra 99 dólares al año por ello.
 
-No hace falta tener Obsidian instalado: cualquier carpeta con notas `.md` sirve.
+### En Windows
 
-### En Mac: da permiso a la Terminal
+Abre el archivo descargado. Si sale «Windows protegió su PC», pulsa **Más información → Ejecutar de todas formas**. Después tendrás la Agenda en el escritorio y en el menú Inicio.
 
-**Si la Agenda sale vacía aunque hayas añadido tareas, casi siempre es esto.** El Mac protege Escritorio, Documentos, Descargas e iCloud Drive, y sin permiso la Agenda no puede leer tus notas.
+### La primera vez
 
-1. Si al abrirla el Mac pregunta si la Terminal puede acceder a esa carpeta, pulsa **Permitir**.
-2. Si ya dijiste que no, ve a **Ajustes del Sistema → Privacidad y seguridad → Archivos y carpetas**, busca **Terminal** y activa la carpeta donde están tus notas. Si la abres con doble clic, puede aparecer como **Python**.
-3. Cierra la Terminal del todo (`⌘Q`) y vuelve a abrir la Agenda.
+Elige la carpeta de tus notas y escribe tus asignaturas. Si no tienes ninguna carpeta, deja ese hueco vacío y la Agenda crea una. Si solo quieres mirar, pulsa **Probar con datos de ejemplo**. No hace falta tener Obsidian.
 
-Si no aparece en esa lista, añádela en **Privacidad y seguridad → Acceso total al disco**. Ese permiso es más amplio: deja que la Terminal lea todo tu disco. Otra opción es guardar las notas en una carpeta que el Mac no protege, por ejemplo `~/Notas`.
+Para actualizarla: **Más → Buscar actualizaciones**.
+
+### Si en Mac sale vacía
+
+**Si no aparecen las tareas que has añadido, casi siempre es un permiso.** El Mac protege Escritorio, Documentos, Descargas e iCloud Drive.
+
+1. Si al abrirla pregunta si la Agenda puede acceder a esa carpeta, pulsa **Permitir**. Puede volver a preguntarlo después de actualizarla.
+2. Si ya dijiste que no, ve a **Ajustes del Sistema → Privacidad y seguridad → Archivos y carpetas**, busca **Agenda** y activa la carpeta de tus notas. Si la usas desde el código, busca **Terminal** o **Python**.
+3. Cierra la ventana de la Agenda, espera unos segundos y vuelve a abrirla.
+
+Si no aparece en esa lista, añádela en **Acceso total al disco**. Ese permiso es más amplio: deja leer todo tu disco. Otra opción es guardar las notas en una carpeta que el Mac no protege, por ejemplo `~/Agenda`.
+
+### Desde el código
+
+Con [Python](https://www.python.org/downloads/) 3.10 o posterior:
+
+```
+git clone https://github.com/pepeeilloo/agenda-obsidian.git
+cd agenda-obsidian
+python3 server.py --open
+```
+
+En Windows también vale con doble clic en `Agenda.pyw`. En Mac, `python3 server.py --icono` deja un icono en el escritorio.
 
 ## Cómo guarda las cosas
 
@@ -100,9 +121,9 @@ Lo que cambies en Obsidian aparece en la Agenda en un segundo, y al revés.
 ## Tus datos
 
 - El servidor solo escucha en `127.0.0.1`: nadie más de tu red puede entrar.
-- La Agenda no se conecta a internet ni envía nada a ningún sitio.
+- La Agenda no envía tus datos a ningún sitio. Solo se conecta a internet cuando pulsas **Buscar actualizaciones**, para preguntar a GitHub.
 - Antes del primer cambio del día en una nota guarda una copia en `backups/`, durante 14 días. Se recuperan desde Ajustes.
-- Tus ajustes, copias y resultados se quedan en `config.json`, `backups/` y `repaso.json`. Git los ignora.
+- Tus ajustes, copias y resultados se quedan en `config.json`, `backups/` y `repaso.json`: en Mac, en `~/Library/Application Support/Agenda`; en Windows, en `%APPDATA%\Agenda`; desde el código, en la carpeta del proyecto, y Git los ignora.
 
 ## Ajustes
 
@@ -119,7 +140,7 @@ Casi todo se cambia desde la propia Agenda (tecla `,`). En `config.json` hay alg
 
 ## Desarrollo
 
-Python sin dependencias en `agenda/` y JavaScript sin compilar en `web/`.
+Python sin dependencias en `agenda/` y JavaScript sin compilar en `web/`. Las apps se construyen en `packaging/` con PyInstaller, y al subir una etiqueta `v…` GitHub las prueba y las publica.
 
 ```
 python -m unittest
@@ -131,11 +152,11 @@ Las propuestas y los avisos de fallos son bienvenidos en *Issues*.
 
 ## In English
 
-A local-first study planner that stores everything as plain Markdown inside your Obsidian vault: calendar, tasks (compatible with the Tasks plugin), exam countdowns, the grade you need to pass, quizzes and flashcards with spaced repetition, a focus timer and habits. No account, no cloud, no dependencies beyond Python 3.10+.
+A local-first study planner that stores everything as plain Markdown inside your Obsidian vault: calendar, tasks (compatible with the Tasks plugin), exam countdowns, the grade you need to pass, quizzes and flashcards with spaced repetition, a focus timer and habits. No account, no cloud.
 
-Double-click `Agenda.pyw` on Windows, or run `python3 server.py --open` on Mac and Linux. The interface is in Spanish for now; translations are welcome.
+Download it for [Mac](https://github.com/pepeeilloo/agenda-obsidian/releases/latest/download/Agenda-Mac.dmg) or [Windows](https://github.com/pepeeilloo/agenda-obsidian/releases/latest/download/Agenda-Windows.exe). The apps are not notarized: on a Mac, open it once, then go to **System Settings → Privacy & Security → Open Anyway**; on Windows, choose **More info → Run anyway**. On Linux, run `python3 server.py --open` with Python 3.10+. The interface is in Spanish for now; translations are welcome.
 
-**On a Mac, if the planner looks empty even after adding tasks**, Terminal probably lacks permission to read your notes folder. Allow it in **System Settings → Privacy & Security → Files and Folders**, quit Terminal with `⌘Q` and open the planner again.
+**On a Mac, if the planner looks empty even after adding tasks**, it probably lacks permission to read your notes folder. Allow **Agenda** in **System Settings → Privacy & Security → Files and Folders** and open it again.
 
 ## Licencia
 

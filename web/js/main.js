@@ -8,7 +8,7 @@ function renderBroken(e){
 // Sin permiso para leer las notas todo saldría vacío: mejor decir qué pasa y cómo se arregla
 function renderBlocked(){
   const V = make(`<div class="noaccess"><h2>No puedo leer tus notas</h2><p>El ordenador no me deja entrar en esta carpeta, por eso no sale nada. Tus tareas no se han borrado.</p><p class="path">${esc(DATA.settings.vault)}</p>${IS_MAC
-    ? `<ol><li>Abre <b>Ajustes del Sistema → Privacidad y seguridad → Archivos y carpetas</b>.</li><li>Busca <b>Terminal</b> (o <b>Python</b>, si la abres con doble clic) y activa la carpeta donde están tus notas.</li><li>Cierra la Terminal del todo con <b>⌘Q</b> y vuelve a abrir la Agenda.</li></ol><p class="tip">Si no sale en la lista, añádela en «Acceso total al disco», en esa misma pantalla.</p>`
+    ? `<ol><li>Abre <b>Ajustes del Sistema → Privacidad y seguridad → Archivos y carpetas</b>.</li><li>Busca <b>Agenda</b> (o <b>Terminal</b> y <b>Python</b>, si la usas desde el código) y activa la carpeta donde están tus notas.</li><li>Cierra esta ventana, espera unos segundos y vuelve a abrir la Agenda. Si usas la Terminal, ciérrala también con <b>⌘Q</b>.</li></ol><p class="tip">Si no sale en la lista, añádela en «Acceso total al disco», en esa misma pantalla.</p>`
     : `<p>Revisa los permisos de la carpeta y vuelve a probar.</p>`}<button class="btn primary">Volver a probar</button></div>`);
   V.querySelector("button").onclick = async () => { await load(); if (DATA.blocked) toast("Sigo sin poder leer la carpeta", false); };
   return V;

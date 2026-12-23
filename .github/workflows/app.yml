@@ -1,0 +1,105 @@
+name: App
+on:
+  push:
+    branches: [main, app]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Python de python.org, que vale para Intel y Apple Silicon
+        run: |
+          curl -fsSLo /tmp/python.pkg https://www.python.org/ftp/python/3.13.17/python-3.13.17-macos11.pkg
+          pkgutil --check-signature /tmp/python.pkg | grep "Python Software Foundation"
+          sudo installer -pkg /tmp/python.pkg -target /
+          /Library/Frameworks/Python.framework/Versions/3.13/bin/python3 -m pip install -q pyinstaller
+      - run: bash packaging/mac.sh /Library/Frameworks/Python.framework/Versions/3.13/bin/python3
+      - run: mkdir salida && mv dist/Agenda-Mac.dmg salida/
+      - uses: actions/upload-artifact@v4
+        with: {name: mac, path: salida/Agenda-Mac.dmg, compression-level: 0}
+      - name: Otra igual con una versión más alta, para probar la actualización
+        run: |
+          sed -i '' 's/__version__ = .*/__version__ = "9.9.9"/' agenda/__init__.py
+          bash packaging/mac.sh /Library/Frameworks/Python.framework/Versions/3.13/bin/python3
+      - uses: actions/upload-artifact@v4
+        with: {name: mac-prueba, path: dist/Agenda-Mac.dmg, compression-level: 0, retention-days: 1}
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13"}
+      - run: |
+          pip install -q pyinstaller
+          [ -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ] || choco install innosetup -y --no-progress
+      - run: &construir |
+          v=$(python -c "import agenda; print(agenda.__version__)")
+          python -m PyInstaller --noconfirm --log-level WARN packaging/agenda.spec
+          MSYS_NO_PATHCONV=1 "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" /Q /DVersion=$v packaging/agenda.iss
+          ls -l dist
+      - run: mkdir salida && mv dist/Agenda-Windows.exe salida/
+      - uses: actions/upload-artifact@v4
+        with: {name: windows, path: salida/Agenda-Windows.exe, compression-level: 0}
+      - run: sed -i 's/__version__ = .*/__version__ = "9.9.9"/' agenda/__init__.py
+      - run: *construir
+      - uses: actions/upload-artifact@v4
+        with: {name: windows-prueba, path: dist/Agenda-Windows.exe, compression-level: 0, retention-days: 1}
+
+  probar:
+    needs: [mac, windows]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-latest, app: mac, file: Agenda-Mac.dmg}
+          - {os: macos-15, app: mac, file: Agenda-Mac.dmg}
+          - {os: macos-15-intel, app: mac, file: Agenda-Mac.dmg}
+          - {os: windows-latest, app: windows, file: Agenda-Windows.exe}
+          - {os: windows-2022, app: windows, file: Agenda-Windows.exe}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13"}
+      - uses: actions/download-artifact@v4
+        with: {name: "${{ matrix.app }}", path: ahora}
+      - uses: actions/download-artifact@v4
+        with: {name: "${{ matrix.app }}-prueba", path: nueva}
+      - run: python -u packaging/probar.py ahora/${{ matrix.file }} nueva/${{ matrix.file }}
+      - name: El icono, para verlo en el registro
+        if: always() && matrix.app == 'mac'
+        run: |
+          sw_vers -productVersion
+          osascript -l JavaScript -e "ObjC.import('AppKit'); const r = $.NSBitmapImageRep.imageRepWithData($.NSWorkspace.sharedWorkspace.iconForFile('/Applications/Agenda.app').TIFFRepresentation); r.representationUsingTypeProperties(4, $.NSDictionary.dictionary).writeToFileAtomically('/tmp/i.png', true)"
+          sips -Z 128 /tmp/i.png --out /tmp/p.png >/dev/null
+          echo "IMG $(base64 -i /tmp/p.png | tr -d '\n')"
+
+  publicar:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: probar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with: {name: mac, path: app}
+      - uses: actions/download-artifact@v4
+        with: {name: windows, path: app}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          grep -q "\"$v\"" agenda/__init__.py
+          awk -v v="## $v" '$0 == v {f = 1; next} /^## / {f = 0} f' CHANGELOG.md > notas.md
+          gh release create "$GITHUB_REF_NAME" app/* --title "Agenda $v" --notes-file notas.md

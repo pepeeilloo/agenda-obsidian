@@ -1,5 +1,16 @@
 # Cambios
 
+## 2.3.0
+
+**La Agenda ya es una app.** Descárgala, ábrela y listo: sin instalar Python y sin la Terminal.
+
+- **Mac:** `Agenda-Mac.dmg`, para Intel y Apple Silicon. **Windows:** `Agenda-Windows.exe`.
+- **Más → Buscar actualizaciones** instala la versión nueva. Tus tareas y ajustes se quedan como están.
+- La carpeta de las notas se elige con un botón. Si no tienes ninguna, la Agenda la crea.
+- Si ya usabas la Agenda desde la carpeta del proyecto, la app trae tus ajustes la primera vez que se abre.
+
+La primera vez, el ordenador avisa de que no conoce al autor. En el [README](https://github.com/pepeeilloo/agenda-obsidian#empezar) está cómo abrirla.
+
 ## 2.2.1
 
 - En Mac, `python3 server.py --icono` pone la Agenda en el escritorio con su logo. Se abre con doble clic, sin la Terminal.

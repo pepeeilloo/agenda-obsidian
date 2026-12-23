@@ -238,6 +238,68 @@ class Tasks(Base):
             data = (state.ROOT / "web" / name).read_bytes()
             self.assertEqual((data[:4], int.from_bytes(data[4:8], "big")), (b"icns", len(data)))
 
+    def test_first_time_without_folder(self):
+        """Quien no tiene notas deja la ruta vacía y la Agenda crea la carpeta."""
+        home, cfg = TMP / "persona", state.CONFIG_PATH.read_bytes()
+        home.mkdir()
+        try:
+            state.save({"vault": "", "subjects": []})
+            with mock.patch("agenda.setup.Path.home", return_value=home):
+                self.ok("/api/setup", {"vault": " ", "subjects": [{"name": "Química"}]})
+            self.assertEqual((state.VAULT, len(self.data()["subjects"])), ((home / "Agenda").resolve(), 1))
+            self.ok("/api/add", {"text": "Hola", "due": iso(1)})
+            self.assertEqual([t["text"] for t in self.data()["tasks"]], ["Hola"])
+        finally:
+            state.CONFIG_PATH.write_bytes(cfg)
+            state.reload()
+
+    def test_choosing_a_folder(self):
+        done = mock.Mock(stdout="C:/Mis notas/Química\r\n".encode())
+        with mock.patch("agenda.setup.subprocess.run", return_value=done):
+            self.assertEqual(self.ok("/api/pickfolder", {})["path"], "C:/Mis notas/Química")
+        with mock.patch("agenda.setup.subprocess.run", side_effect=FileNotFoundError):
+            self.assertEqual(self.call("/api/pickfolder", {})[0], 409)
+
+    def test_bringing_old_settings(self):
+        """La app descargable trae los ajustes de la carpeta antigua más reciente, una sola vez."""
+        from agenda import migrate
+        a, b, new, bad = (TMP / n for n in ("vieja", "reciente", "nueva", "rota"))
+        for p in (a, b, bad):
+            p.mkdir()
+        (bad / "config.json").write_text("{", encoding="utf-8")
+        for p, port in ((a, 1), (b, 2)):
+            (p / "config.json").write_text(json.dumps({"vault": "x", "port": port}), encoding="utf-8")
+        os.utime(a / "config.json", (1, 1))
+        (b / "repaso.json").write_text("{}", encoding="utf-8")
+        with mock.patch.object(migrate, "HOME", new), mock.patch.object(state, "CONFIG_PATH", new / "config.json"):
+            self.assertEqual(migrate.bring([a, bad, b, TMP / "no-existe"]), b)
+            self.assertEqual((json.loads((new / "config.json").read_text(encoding="utf-8"))["port"], (new / "repaso.json").exists()), (2, True))
+            self.assertIsNone(migrate.bring([a]))
+        state.reload()
+
+    def test_updating(self):
+        from agenda import update
+
+        def feed(tag, **asset):
+            asset = {"name": "app", "digest": "sha256:" + "0" * 64, "browser_download_url": update.FILES + "app", **asset}
+            return json.dumps({"tag_name": tag, "assets": [asset]}).encode()
+        with mock.patch.object(update, "ASSET", "app"), mock.patch.object(update, "curl") as curl:
+            for tag, newer in (("v99.0.0", True), ("v2.10.0", True), ("v2.0.9", False), ("v" + update.__version__, False)):
+                curl.return_value = feed(tag)
+                r = self.ok("/api/version", {})
+                self.assertEqual((r["newer"], r["auto"]), (newer, False), tag)
+            self.assertEqual(self.call("/api/install", {})[0], 409)              # desde el código no se instala nada
+            with mock.patch.object(update, "FROZEN", True), mock.patch.object(update, "mac_app"), \
+                    mock.patch.object(update, "mac") as mac, mock.patch.object(update, "windows") as win:
+                for bad in ({"browser_download_url": "https://github.com/otro/x/releases/download/app"}, {"digest": None}):
+                    curl.return_value = feed("v99.0.0", **bad)
+                    self.assertRaises(LookupError, update.install)
+                curl.side_effect = lambda url, out=None, timeout=0: out.write_bytes(b"otra cosa") if out else feed("v99.0.0")
+                self.assertRaisesRegex(LookupError, "mal", update.install)       # la huella no coincide
+                self.assertFalse(mac.called or win.called)
+            curl.side_effect, curl.return_value = None, b"<html>"
+            self.assertEqual(self.call("/api/version", {})[0], 409)
+
     def test_opening_twice(self):
         """Con la Agenda ya abierta, --open enseña la que hay en vez de fallar por el puerto."""
         with mock.patch.dict(state.CFG, {"port": self.srv.server_port}), mock.patch("sys.argv", ["server.py", "--open"]), \

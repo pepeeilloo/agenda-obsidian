@@ -14,7 +14,7 @@ from .state import HOME, PALETTE, fold, nfc, slug
 TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 NO_ACCESS = "El ordenador no me deja usar esa carpeta. " + (
-    "Ve a Ajustes del Sistema, Privacidad y seguridad, Archivos y carpetas, y da permiso a Terminal o a Python"
+    "Ve a Ajustes del Sistema, Privacidad y seguridad, Archivos y carpetas, y da permiso a la Agenda, a Terminal o a Python"
     if sys.platform == "darwin" else "Revisa sus permisos")
 
 
@@ -140,6 +140,38 @@ def launch(p):
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def pick_folder(_data=None):
+    """Ventana del sistema para elegir una carpeta. Sin elegir nada, `path` sale vacío."""
+    ask = "Elige la carpeta de tus notas"
+    if sys.platform == "darwin":
+        cmds = [["osascript", "-e", "tell current application to activate", "-e", f'POSIX path of (choose folder with prompt "{ask}")']]
+    elif os.name == "nt":
+        ps = ("[Console]::OutputEncoding = [Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; "
+              "$f = New-Object Windows.Forms.Form -Property @{TopMost=$true; ShowInTaskbar=$false; Opacity=0}; $f.Show(); $f.Activate(); "
+              f"$d = New-Object Windows.Forms.FolderBrowserDialog; $d.Description = '{ask}'; "
+              "if ($d.ShowDialog($f) -eq 'OK') { [Console]::Out.Write($d.SelectedPath) }")
+        cmds = [["powershell", "-NoProfile", "-STA", "-Command", ps]]
+    else:
+        cmds = [["zenity", "--file-selection", "--directory", f"--title={ask}"], ["kdialog", "--title", ask, "--getexistingdirectory"]]
+    for cmd in cmds:
+        try:
+            out = subprocess.run(cmd, capture_output=True, stdin=subprocess.DEVNULL, timeout=600,
+                                 **({"creationflags": 0x08000000} if os.name == "nt" else {})).stdout
+            return {"path": out.decode("utf-8", "replace").strip()}
+        except FileNotFoundError:
+            continue
+        except subprocess.TimeoutExpired:
+            return {"path": ""}
+    raise LookupError("Este ordenador no me deja abrir esa ventana. Escribe la ruta a mano")
+
+
+def new_vault():
+    """Carpeta para quien no tiene notas. En la carpeta personal: el Mac no la protege y no hace falta dar permisos."""
+    p = Path.home() / "Agenda"
+    p.mkdir(exist_ok=True)
+    return p
+
+
 def welcome():
     """Datos de la pantalla inicial. `lost`: la carpeta de antes, si ya había una y ahora no está."""
     return {"setup": True, "vaults": find_vaults(), "lost": S.CFG["vault"], "names": [x["name"] for x in S.CFG["subjects"]], "rev": ""}
@@ -157,4 +189,4 @@ def first_run(data):
         return S.save({"vault": str(folder), **build(folder)})
     old, new = S.CFG["subjects"], data.get("subjects") or []
     same = not new or [str(x.get("name")).strip() for x in new] == [x["name"].strip() for x in old]
-    S.save({"vault": check_vault(data.get("vault")), "subjects": old if same else clean_subjects(new)})
+    S.save({"vault": check_vault(str(data.get("vault") or "").strip() or new_vault()), "subjects": old if same else clean_subjects(new)})

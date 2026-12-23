@@ -10,14 +10,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from socketserver import TCPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import state as S
+from . import state as S, update
 from . import __version__
 from .state import ROOT, log
 from .files import Busy, list_backups, list_files, restore, undo
 from .habits import set_habits, toggle_habit
 from .ics import export, parse
 from .journal import add_idea, close_day, ensure_daily
-from .setup import NO_ACCESS, first_run, open_file, save_settings, welcome
+from .setup import NO_ACCESS, first_run, open_file, pick_folder, save_settings, welcome
 from .study import new_test, read_test, review, save_cards, save_grades, save_transcript, set_grade, write_log
 from .tasks import (add_many, add_task, delete_many, delete_task, done_many, duplicate_task, move_many, reschedule,
                     toggle_task, update_task)
@@ -80,6 +80,8 @@ ACTIONS = {
     "/api/close": close_day,
     "/api/open": open_file,
 }
+# Tardan y no tocan las notas: van sin bloquear lo demás y sirven antes de elegir carpeta
+SLOW = {"/api/pickfolder": pick_folder, "/api/version": update.check, "/api/install": update.install}
 MAX_BODY = 5_000_000
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
@@ -201,6 +203,8 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 <= length <= MAX_BODY:
                 return self._send(413, {"error": "Demasiado grande"})
             data = json.loads(self.rfile.read(length) or b"{}")
+            if path in SLOW:
+                return self._send(200, {"ok": True, **SLOW[path](data)})
             with S.LOCK:
                 if path == "/api/setup":
                     first_run(data)
@@ -278,6 +282,7 @@ def main():
     log(f"servidor en {url} (vault: {S.VAULT or 'sin elegir'})")
     if "--keep-alive" not in sys.argv:
         threading.Thread(target=watchdog, args=(srv,), daemon=True).start()
+    threading.Thread(target=lambda: (update.QUIT.wait(), srv.shutdown()), daemon=True).start()
     if "--open" in sys.argv:
         import webbrowser
         print(f"Agenda en {url}")
