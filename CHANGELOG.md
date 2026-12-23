@@ -1,5 +1,10 @@
 # Cambios
 
+## 2.6.0
+
+- La Agenda se puede empaquetar para Microsoft Store. Esa versión la actualiza Windows; la de esta página sigue igual.
+- Nueva [política de privacidad](PRIVACIDAD.md): la Agenda no recoge ni envía tus datos.
+
 ## 2.5.1
 
 - **Arreglado: la Agenda no se abría en un ordenador donde nunca se había usado.** Salía un error al terminar de instalarla. Si te pasó, instala esta versión encima.

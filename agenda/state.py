@@ -11,6 +11,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent                 # el código
 
 
+def from_store():
+    """¿Es la app de Microsoft Store? Windows le da identidad de paquete, y de actualizarla se encarga la tienda."""
+    if os.name != "nt" or not getattr(sys, "frozen", False):
+        return False
+    import ctypes
+    return ctypes.windll.kernel32.GetCurrentPackageFullName(ctypes.byref(ctypes.c_uint32(0)), None) == 122      # 122: hay nombre
+
+
+STORE = from_store()
+
+
 def data_home():
     """Tus ajustes, copias y registro de errores: junto al código o, en la app descargable, donde no se pierdan al actualizar."""
     if os.environ.get("AGENDA_HOME"):

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import __version__
 from .desktop import FROZEN, QUIET, detached
-from .state import HOME, log
+from .state import HOME, STORE, log
 from .window import is_open
 
 REPO = "pepeeilloo/agenda-obsidian"
@@ -55,6 +55,8 @@ def latest():
 
 
 def check(_data=None):
+    if STORE:                          # sin preguntar a GitHub
+        return {"current": __version__, "store": True}
     v, asset = latest()
     return {"current": __version__, "latest": v, "newer": numbers(v) > numbers(__version__), "auto": bool(FROZEN and asset), "window": is_open(), "page": PAGE}
 
@@ -69,6 +71,8 @@ def install(_data=None):
 
 
 def replace_app():
+    if STORE:
+        raise LookupError("De actualizarla se encarga Microsoft Store")
     if not FROZEN:
         raise LookupError("Esta Agenda se actualiza con «git pull» o descargándola otra vez")
     v, asset = latest()

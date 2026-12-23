@@ -123,6 +123,7 @@ Lo que cambies en Obsidian aparece en la Agenda en un segundo, y al revés.
 
 - El servidor solo escucha en `127.0.0.1`: nadie más de tu red puede entrar.
 - La Agenda no envía tus datos a ningún sitio. Solo se conecta a internet cuando pulsas **Buscar actualizaciones**, para preguntar a GitHub.
+- Está explicado en la [política de privacidad](PRIVACIDAD.md).
 - Antes del primer cambio del día en una nota guarda una copia en `backups/`, durante 14 días. Se recuperan desde Ajustes.
 - Tus ajustes, copias y resultados se quedan en `config.json`, `backups/` y `repaso.json`: en Mac, en `~/Library/Application Support/Agenda`; en Windows, en `%APPDATA%\Agenda`; desde el código, en la carpeta del proyecto, y Git los ignora.
 

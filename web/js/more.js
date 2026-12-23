@@ -46,6 +46,7 @@ async function openUpdate(){
   no.onclick = () => $("#any").close();
   try {
     const r = await api("/api/version", {});
+    if (r.store){ T.textContent = `Tienes la ${r.current}. Microsoft Store la actualiza sola. Para mirarlo ya, abre Microsoft Store y entra en Descargas.`; return; }
     if (!r.newer){ T.textContent = `Tienes la última versión, la ${r.current}.`; return; }
     ok.hidden = false;
     if (!r.auto){ T.textContent = `Hay una versión nueva, la ${r.latest}. Tienes la ${r.current}.`; ok.textContent = "Verla en GitHub"; ok.onclick = () => window.open(r.page, "_blank", "noopener"); return; }

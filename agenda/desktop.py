@@ -76,7 +76,8 @@ def open_agenda(command):
             alert(f"Ya hay otra Agenda abierta (la versión {there}).\n\nCierra su ventana del navegador, espera unos segundos y vuelve a abrir esta.")
     if not there:
         S.HOME.mkdir(parents=True, exist_ok=True)              # la primera vez no existe
-        subprocess.Popen(command, cwd=S.HOME, **detached())
+        # En la app de la tienda, Windows guarda HOME en otro sitio y no vale como carpeta de trabajo
+        subprocess.Popen(command, cwd=os.path.expanduser("~") if S.STORE else S.HOME, **detached())
         for _ in range(100):
             time.sleep(0.2)
             if version_at(url):

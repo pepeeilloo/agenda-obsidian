@@ -309,6 +309,13 @@ class Tasks(Base):
             desktop.open_agenda(["servidor"])
         self.assertTrue(go.called and show.called)
 
+    def test_store(self):
+        """La app de Microsoft Store no se actualiza por su cuenta ni pregunta a GitHub."""
+        from agenda import update
+        with mock.patch.object(update, "STORE", True), mock.patch.object(update, "curl", side_effect=AssertionError("internet")):
+            self.assertTrue(update.check()["store"])
+            self.assertRaises(LookupError, update.install)
+
     def test_window_prefs(self):
         """La ventana de Windows recibe lo que había en el navegador; los demás no guardan nada."""
         from agenda import window
