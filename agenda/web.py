@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from socketserver import TCPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import state as S, update
+from . import state as S, update, window
 from . import __version__
 from .state import ROOT, log
 from .files import Busy, list_backups, list_files, restore, undo
@@ -81,7 +81,7 @@ ACTIONS = {
     "/api/open": open_file,
 }
 # Tardan y no tocan las notas: van sin bloquear lo demás y sirven antes de elegir carpeta
-SLOW = {"/api/pickfolder": pick_folder, "/api/version": update.check, "/api/install": update.install}
+SLOW = {"/api/pickfolder": pick_folder, "/api/version": update.check, "/api/install": update.install, "/api/prefs": window.prefs}
 MAX_BODY = 5_000_000
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")

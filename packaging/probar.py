@@ -69,6 +69,57 @@ srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(http.s
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 FEED = f"http://127.0.0.1:{srv.server_port}/"
 env = {**os.environ, "AGENDA_PRUEBA_ACTUALIZAR": FEED}
+OPEN = 1 if MAC else 2                 # en Windows, el servidor y la ventana
+
+
+def js(code):
+    """Pregunta a la página de la ventana de Windows."""
+    for _ in range(100):
+        r = subprocess.run(["node", str(Path(__file__).with_name("ventana.mjs")), code], capture_output=True, text=True, encoding="utf-8")
+        if r.returncode == 0:
+            return json.loads(r.stdout)
+        time.sleep(0.5)
+    photo("fallo")
+    print(windows(), subprocess.run(["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe' or Name='Agenda.exe'\" | "
+                                     "ForEach-Object { '{0:HH:mm:ss} {1}' -f $_.CreationDate, $_.CommandLine }"], capture_output=True, text=True).stdout)
+    raise SystemExit(f"La ventana no responde: {r.stderr}\n{(DATA / 'agenda.log').read_text(encoding='utf-8')}")
+
+
+def windows():
+    """Ventanas visibles de la Agenda: (identificador, clase, título, minimizada)."""
+    import ctypes
+    from ctypes import wintypes as w
+    u, out = ctypes.windll.user32, []
+    pids = {int(x.split('","')[1]) for x in subprocess.run(["tasklist", "/FI", "IMAGENAME eq Agenda.exe", "/NH", "/FO", "CSV"],
+                                                          capture_output=True, text=True).stdout.splitlines() if x.startswith('"')}
+
+    @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def look(h, _):
+        pid, cls, title = w.DWORD(), ctypes.create_unicode_buffer(200), ctypes.create_unicode_buffer(200)
+        u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        if pid.value in pids and u.IsWindowVisible(h):
+            u.GetClassNameW(h, cls, 200)
+            u.GetWindowTextW(h, title, 200)
+            out.append((h, cls.value, title.value, bool(u.IsIconic(h))))
+        return True
+    u.EnumWindows(look, 0)
+    return out
+
+
+def until(test, what, secs=30):
+    t0 = time.time()
+    while not test():
+        if time.time() - t0 > secs:
+            raise SystemExit(f"No pasa: {what}\n{(DATA / 'agenda.log').read_text(encoding='utf-8')}")
+        time.sleep(0.5)
+
+
+def photo(name):
+    """Lo que se ve en la pantalla, para mirarlo en el registro."""
+    ps = ("Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[Windows.Forms.SystemInformation]::VirtualScreen; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; "
+          "[Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size); $m=New-Object IO.MemoryStream; "
+          "$i.Save($m,[Drawing.Imaging.ImageFormat]::Jpeg); [Convert]::ToBase64String($m.ToArray())")
+    print(f"FOTO {name} " + subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True).stdout.strip())
 
 print("Instalar")
 if MAC:
@@ -92,6 +143,9 @@ def launch():
 
 
 print("Abrir")
+if not MAC:                            # quien actualiza desde Edge: la Agenda guarda lo que había en el navegador
+    version(WANT)
+    call("/api/prefs", {"keep": {"agenda.goal": "9", "agenda.welcomed3": "1", "otra": "x"}})
 launch()
 version(WANT)
 d = call("/api/data")
@@ -99,13 +153,48 @@ assert [s["name"] for s in d["subjects"]] == ["Química Analítica"] and len(d["
 assert (DATA / "config.json").exists() and (DATA / "repaso.json").exists() and (old / "config.json").exists()
 print("  ajustes traídos de la carpeta antigua")
 time.sleep(4)
-assert copies() == 1, f"quedan {copies()} programas abiertos"      # el que abre la ventana ya terminó: así se puede volver a abrir
+assert copies() == OPEN, f"hay {copies()} programas abiertos"      # el que abre la ventana ya terminó: así se puede volver a abrir
 launch()
 time.sleep(5)
-assert copies() == 1, f"quedan {copies()} programas abiertos"
+assert copies() == OPEN, f"hay {copies()} programas abiertos"
 r = call("/api/add", {"text": "Desde la app", "due": "2031-01-16"})
 assert r.get("ok") and "Desde la app" in (notes / "Tareas.md").read_text(encoding="utf-8"), r
 print("  abre dos veces y guarda")
+
+if not MAC:
+    import ctypes
+    u = ctypes.windll.user32
+    print("Ventana propia")
+    until(lambda: js("DATA.tasks.length") == 2, "que la ventana enseñe las tareas")
+    assert js("[!!window.chrome.webview, document.title, localStorage['agenda.goal'], localStorage.otra ?? null]") == [True, "Agenda", "9", None]
+    photo("abierta")
+    main = [x for x in windows() if x[2]]
+    assert len(main) == 1 and main[0][2] == "Agenda", windows()
+    js("document.title = '12:34 Redes'")
+    until(lambda: any(x[2] == "12:34 Redes" for x in windows()), "que el título siga al temporizador")
+    u.ShowWindow(main[0][0], 6)
+    until(lambda: windows()[0][3], "minimizar")
+    launch()
+    until(lambda: not windows()[0][3], "que el icono traiga delante la ventana")
+    until(lambda: copies() == OPEN, "que no quede otro programa abierto")
+    print("  una sola ventana, y el icono la trae delante")
+    js("setTimeout(() => { const a = document.createElement('a'); a.href = '/api/calendar.ics'; a.download = 'agenda.ics'; document.body.append(a); a.click(); })")
+    until(lambda: any(x[1] == "#32770" for x in windows()), "que pregunte dónde guardar el calendario")
+    photo("guardar")
+    u.PostMessageW(next(x[0] for x in windows() if x[1] == "#32770"), 0x10, 0, 0)
+    until(lambda: not any(x[1] == "#32770" for x in windows()), "cerrar la pregunta")
+    js("setTimeout(() => { location.href = 'https://example.com/' })")
+    time.sleep(3)
+    assert js("location.href") == URL + "/", js("location.href")
+    print("  descarga el calendario y los enlaces salen fuera")
+    js("localStorage['agenda.prueba'] = 'sigue'")
+    time.sleep(1)
+    u.PostMessageW(main[0][0], 0x10, 0, 0)
+    until(lambda: copies() == 0, "que al cerrar la ventana se apague todo", 40)
+    launch()
+    version(WANT)
+    assert js("localStorage['agenda.prueba']") == "sigue"
+    print("  al cerrarla se apaga, y al volver recuerda lo suyo")
 
 print("Actualizar")
 shutil.copy(new, feed / new.name)
@@ -130,9 +219,13 @@ version("9.9.9", 120)
 d = call("/api/data")
 assert len(d["tasks"]) == 2 and [s["name"] for s in d["subjects"]] == ["Química Analítica"], d
 time.sleep(4)
-assert copies() == 1, copies()
+assert copies() == OPEN, copies()
 assert not list(DATA.glob("actualizar-*")), list(DATA.iterdir())
 print("  actualizada, con sus tareas y ajustes")
+if not MAC:
+    assert js("[DATA.tasks.length, localStorage['agenda.prueba']]") == [2, "sigue"]
+    photo("actualizada")
+    print("  y vuelve con su ventana")
 if MAC:
     subprocess.run(["codesign", "--verify", "--deep", "--strict", "/Applications/Agenda.app"], check=True)
 else:

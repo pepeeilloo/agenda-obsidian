@@ -75,7 +75,20 @@ document.addEventListener("keydown", e => {
 
 /* ---------- arranque ---------- */
 if (!window.CSS?.supports?.("color","light-dark(#fff,#000)"))document.body.prepend(make(`<div class="offline">Tu navegador es antiguo y la Agenda se verá mal. Actualízalo o usa otro.</div>`));
-load().then(() => { listen(); if (DATA.setup) return; remind(); if (F) tickFocus(); if (!store.get("agenda.welcomed3")){ store.set("agenda.welcomed3","1"); openHelp(); } });
+// La app de Windows ya tiene ventana propia: la primera vez, trae lo que la Agenda guardaba en el navegador
+async function moveIn(){
+  if (!/Win/.test(navigator.platform)) return;
+  if (!window.chrome?.webview){
+    const keep = {}; try { for (const k of Object.keys(localStorage)) if (k.startsWith("agenda.") && k !== "agenda.focus") keep[k] = localStorage[k]; } catch {}
+    api("/api/prefs", {keep}).catch(() => {}); return;
+  }
+  if (store.get("agenda.moved")) return;
+  try {
+    const old = Object.entries((await api("/api/prefs", {})).prefs); store.set("agenda.moved", "1");
+    if (old.length){ old.forEach(([k, v]) => store.set(k, v)); location.reload(); return new Promise(() => {}); }
+  } catch {}
+}
+moveIn().then(load).then(() => { listen(); if (DATA.setup) return; remind(); if (F) tickFocus(); if (!store.get("agenda.welcomed3")){ store.set("agenda.welcomed3","1"); openHelp(); } });
 let minute = nowMin();
 setInterval(() => { if (F) tickFocus(); tickQuiz(); if (minute !== nowMin()){ minute = nowMin(); if (DATA.setup) return; remind(); if (view === "hoy" && !menuEl && !document.querySelector("dialog[open]")) render(); } }, 500);
 window.addEventListener("focus", load);

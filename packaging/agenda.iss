@@ -40,8 +40,16 @@ Name: "{autodesktop}\Agenda"; Filename: "{app}\Agenda.exe"
 
 [Run]
 Filename: "{app}\Agenda.exe"; Description: "Abrir la Agenda"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\Agenda.exe"; Parameters: "--sin-ventana"; Flags: nowait; Check: WizardSilent
+Filename: "{app}\Agenda.exe"; Parameters: "--sin-ventana"; Flags: nowait; Check: WizardSilent and not ConVentana
+Filename: "{app}\Agenda.exe"; Flags: nowait; Check: WizardSilent and ConVentana
 
 [UninstallRun]
 ; Si está abierta, se cierra: Windows no deja borrar un programa en marcha
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-Process Agenda -ErrorAction SilentlyContinue | Where-Object Path -eq '{app}\Agenda.exe' | Stop-Process -Force; Start-Sleep 1"""; Flags: runhidden waituntilterminated; RunOnceId: "CerrarAgenda"
+
+[Code]
+{ Al actualizarse desde su ventana propia, se vuelve a abrir con ella }
+function ConVentana: Boolean;
+begin
+  Result := ExpandConstant('{param:VENTANA|0}') = '1';
+end;

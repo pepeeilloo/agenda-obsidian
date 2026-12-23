@@ -36,7 +36,7 @@ def version_at(url):
 
 
 def show(url):
-    """En Windows, ventana propia sin pestañas ni barra de direcciones. En los demás, el navegador."""
+    """El navegador. En Windows, en una ventana sin pestañas ni barra de direcciones."""
     if os.name == "nt":
         local = os.environ.get("LOCALAPPDATA", "")
         for exe in (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -83,5 +83,10 @@ def open_agenda(command):
         else:
             alert(f"No se pudo arrancar la Agenda.\n\nPuede que otro programa use el puerto {port}. Cámbialo en config.json.\n"
                   f"Más detalles en:\n{S.HOME / 'agenda.log'}")
-    if QUIET not in sys.argv:
-        show(url)
+    if QUIET in sys.argv:
+        return
+    if FROZEN and os.name == "nt":
+        from .window import run
+        if run(url):
+            return
+    show(url)

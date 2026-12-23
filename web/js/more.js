@@ -51,7 +51,7 @@ async function openUpdate(){
     if (!r.auto){ T.textContent = `Hay una versión nueva, la ${r.latest}. Tienes la ${r.current}.`; ok.textContent = "Verla en GitHub"; ok.onclick = () => window.open(r.page, "_blank", "noopener"); return; }
     T.textContent = `Hay una versión nueva, la ${r.latest}. Tienes la ${r.current}. Tus tareas y ajustes se quedan como están.`; ok.textContent = "Actualizar";
     ok.onclick = async () => {
-      ok.disabled = no.disabled = true; T.textContent = "Descargando e instalando. Puede tardar unos minutos; no cierres esta ventana.";
+      ok.disabled = no.disabled = true; T.textContent = r.window ? "Descargando e instalando. Puede tardar unos minutos. La Agenda se cerrará y volverá a abrirse sola." : "Descargando e instalando. Puede tardar unos minutos; no cierres esta ventana.";
       try { await api("/api/install", {}); } catch(e){ T.textContent = e.message; ok.disabled = no.disabled = false; ok.textContent = "Descargarla de GitHub"; ok.onclick = () => window.open(r.page, "_blank", "noopener"); return; }
       T.textContent = "Abriendo la versión nueva…";
       for (let i = 0; i < 120; i++){ await new Promise(f => setTimeout(f, 1000)); try { if ((await api("/api/ping")).version !== r.current) return location.reload(); } catch {} }

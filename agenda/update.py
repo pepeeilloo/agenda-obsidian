@@ -13,6 +13,7 @@ from pathlib import Path
 from . import __version__
 from .desktop import FROZEN, QUIET, detached
 from .state import HOME, log
+from .window import is_open
 
 REPO = "pepeeilloo/agenda-obsidian"
 PAGE = f"https://github.com/{REPO}/releases/latest"
@@ -55,7 +56,7 @@ def latest():
 
 def check(_data=None):
     v, asset = latest()
-    return {"current": __version__, "latest": v, "newer": numbers(v) > numbers(__version__), "auto": bool(FROZEN and asset), "page": PAGE}
+    return {"current": __version__, "latest": v, "newer": numbers(v) > numbers(__version__), "auto": bool(FROZEN and asset), "window": is_open(), "page": PAGE}
 
 
 def install(_data=None):
@@ -131,10 +132,14 @@ def mac(dmg, tmp):
 
 
 def windows(setup, _tmp):
-    # Espera a que esta Agenda se cierre, instala sin preguntas y el instalador la vuelve a abrir
-    q = str(setup).replace("'", "''")
-    ps = (f"Wait-Process -Id {os.getpid()} -Timeout 60 -ErrorAction SilentlyContinue; "
-          f"$p = Start-Process -FilePath '{q}' -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru; $p.WaitForExit(); "
+    # Espera a que esta Agenda se cierre, instala sin preguntas y el instalador la vuelve a abrir, con su ventana si la tenía
+    q, me = (str(x).replace("'", "''") for x in (setup, sys.executable))
+    own = is_open()
+    close = (f"Get-Process Agenda -ErrorAction SilentlyContinue | Where-Object Path -eq '{me}' | ForEach-Object {{ "
+             "[void]$_.CloseMainWindow(); if (-not $_.WaitForExit(6000)) { $_.Kill() } }; ") if own else ""
+    failed = f"if ($p.ExitCode -ne 0) {{ Start-Process -FilePath '{me}' }}; " if own else ""
+    ps = (f"Wait-Process -Id {os.getpid()} -Timeout 60 -ErrorAction SilentlyContinue; {close}"
+          f"$p = Start-Process -FilePath '{q}' -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/VENTANA={int(own)}' -PassThru; $p.WaitForExit(); {failed}"
           f"Remove-Item -LiteralPath '{q}' -Force; Remove-Item -LiteralPath (Split-Path -Parent '{q}') -Force")
     exe = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32/WindowsPowerShell/v1.0/powershell.exe"
     subprocess.Popen([str(exe), "-NoProfile", "-NonInteractive", "-Command", ps], cwd=HOME, **detached())

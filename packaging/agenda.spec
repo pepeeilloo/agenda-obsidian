@@ -6,8 +6,13 @@ sys.path.insert(0, os.path.dirname(SPECPATH))
 from agenda import __version__
 
 root, mac = os.path.dirname(SPECPATH), sys.platform == "darwin"
-a = Analysis([os.path.join(SPECPATH, "app.py")], pathex=[root], datas=[(os.path.join(root, "web"), "web")],
-             hiddenimports=["agenda.demo", "agenda.migrate"], excludes=["tkinter", "unittest", "pydoc", "test"])
+extra, licenses = [], []
+if sys.platform == "win32":            # la ventana propia, con las licencias de lo que usa
+    from PyInstaller.utils.hooks import copy_metadata
+    extra = ["webview", "webview.platforms.winforms", "webview.platforms.edgechromium", "clr"]
+    licenses = [x for p in ("pywebview", "pythonnet", "clr_loader", "bottle", "proxy_tools", "typing_extensions") for x in copy_metadata(p)]
+a = Analysis([os.path.join(SPECPATH, "app.py")], pathex=[root], datas=[(os.path.join(root, "web"), "web"), *licenses],
+             hiddenimports=["agenda.demo", "agenda.migrate", "agenda.window", *extra], excludes=["tkinter", "unittest", "pydoc", "test"])
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, exclude_binaries=True, name="Agenda", console=False, upx=False,
           icon=os.path.join(root, "web", "icon.ico" if not mac else "icon.icns"), target_arch="universal2" if mac else None)

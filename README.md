@@ -43,7 +43,7 @@ Además:
 | **Windows** 10 u 11 | **[Descargar Agenda-Windows.exe](https://github.com/pepeeilloo/agenda-obsidian/releases/latest/download/Agenda-Windows.exe)** |
 | **Linux** | [Desde el código](#desde-el-código) |
 
-No hay que instalar nada más. Solo necesitas un navegador de 2024 o más nuevo (en Mac, Safari 17.5).
+No hay que instalar nada más. En Windows tiene su propia ventana; en Mac se abre en tu navegador, que debe ser de 2024 o más nuevo (Safari 17.5).
 
 ### En Mac
 
@@ -162,3 +162,5 @@ Download it for [Mac](https://github.com/pepeeilloo/agenda-obsidian/releases/lat
 ## Licencia
 
 [MIT](LICENSE): puedes usarla, cambiarla y compartirla, también para cosas comerciales, siempre que mantengas el aviso de licencia.
+
+La ventana de Windows usa [pywebview](https://github.com/r0x0r/pywebview) (BSD) y el motor WebView2 de Microsoft.

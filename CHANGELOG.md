@@ -1,5 +1,14 @@
 # Cambios
 
+## 2.5.0
+
+**En Windows, la Agenda tiene su propia ventana.** Sale con su nombre y su icono, no como Microsoft Edge.
+
+- Si ya está abierta, el icono la trae delante en vez de abrir otra.
+- Conserva lo que tenías guardado en la ventana de antes: tema, nota objetivo y borradores. Para eso, actualiza desde **Más → Buscar actualizaciones**.
+- Los enlaces a Obsidian se abren sin preguntar cada vez.
+- Si a tu Windows le falta el motor que usa (WebView2, que viene con Windows 11), se abre en el navegador como hasta ahora.
+
 ## 2.4.0
 
 - **Más → Crear un plan de estudio:** la Agenda te pregunta asignaturas, fechas, contenidos y horarios, y escribe un texto para pegarlo en ChatGPT, Claude, Gemini o el chat que uses. Rellena sola lo que ya sabe.

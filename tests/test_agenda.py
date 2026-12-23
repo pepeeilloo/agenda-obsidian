@@ -19,7 +19,7 @@ TMP = Path(tempfile.mkdtemp(prefix="agenda-test-"))
 os.environ["AGENDA_HOME"] = str(TMP / "home")
 (TMP / "home").mkdir()
 
-from agenda import demo, files, ics, state, web  # noqa: E402
+from agenda import demo, files, ics, state, update, web  # noqa: E402
 
 TODAY = date.today()
 
@@ -299,6 +299,27 @@ class Tasks(Base):
                 self.assertFalse(mac.called or win.called)
             curl.side_effect, curl.return_value = None, b"<html>"
             self.assertEqual(self.call("/api/version", {})[0], 409)
+
+    def test_window_prefs(self):
+        """La ventana de Windows recibe lo que había en el navegador; los demás no guardan nada."""
+        from agenda import window
+        keep = {"keep": {"agenda.goal": "9", "otra": "x", "agenda.n": 3}}
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(window, "PREFS", Path(d) / "p.json"):
+            self.assertEqual(self.ok("/api/prefs", keep)["prefs"], {})
+            self.assertFalse(window.PREFS.exists())
+            with mock.patch.object(window.os, "name", "nt"), mock.patch("sys.frozen", True, create=True):
+                window.prefs(keep)
+                self.assertEqual(window.prefs(), {"prefs": {"agenda.goal": "9"}})
+
+    def test_window_update(self):
+        """Al actualizarse, la ventana propia se cierra y vuelve; quien usa el navegador sigue en él."""
+        for own in (True, False):
+            with mock.patch.object(update, "is_open", return_value=own), mock.patch.object(update.subprocess, "Popen") as go:
+                update.windows(Path("C:/o'x/Agenda-Windows.exe"), None)
+            ps = go.call_args[0][0][-1]
+            self.assertIn(f"'/VENTANA={int(own)}'", ps)
+            self.assertEqual("CloseMainWindow" in ps, own)
+            self.assertIn("o''x", ps)
 
     def test_opening_twice(self):
         """Con la Agenda ya abierta, --open enseña la que hay en vez de fallar por el puerto."""
