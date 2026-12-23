@@ -1,6 +1,7 @@
 """Servidor local. Solo escucha en 127.0.0.1 y se apaga solo al cerrar la ventana."""
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -254,6 +255,13 @@ def running(url):
 
 
 def main():
+    if "--icono" in sys.argv:
+        from .launcher import make_app
+        try:
+            print(f"Listo: {make_app()}")
+        except (OSError, LookupError, subprocess.SubprocessError) as e:
+            sys.exit(f"No he podido crear el icono: {e}")
+        return
     port = int(S.CFG["port"])
     url = f"http://127.0.0.1:{port}/"
     if "--open" in sys.argv and running(url):

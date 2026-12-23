@@ -1,4 +1,4 @@
-"""Arranca el servidor de la Agenda. Con --open abre además el navegador."""
+"""Arranca el servidor de la Agenda. Con --open abre además el navegador; con --icono, crea el icono en el escritorio del Mac."""
 import sys
 
 if sys.version_info < (3, 10):

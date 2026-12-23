@@ -1,5 +1,9 @@
 # Cambios
 
+## 2.2.1
+
+- En Mac, `python3 server.py --icono` pone la Agenda en el escritorio con su logo. Se abre con doble clic, sin la Terminal.
+
 ## 2.2.0
 
 Más resistente:

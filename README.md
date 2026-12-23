@@ -47,6 +47,7 @@ Necesitas [Python](https://www.python.org/downloads/) 3.10 o posterior y un nave
 2. Ábrelo:
    - **Windows:** doble clic en `Agenda.pyw`. Se abre en su propia ventana.
    - **Mac y Linux:** `python3 server.py --open`. Se abre en el navegador.
+   - **Mac, con icono:** `python3 server.py --icono` una sola vez. Te deja la Agenda en el escritorio y desde entonces se abre con doble clic, sin la Terminal. Si mueves la carpeta del proyecto, repítelo.
 
 3. Elige la carpeta de tu vault y escribe tus asignaturas. Si solo quieres mirar, pulsa **Probar con datos de ejemplo**.
 

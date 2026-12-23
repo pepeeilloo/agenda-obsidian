@@ -230,6 +230,14 @@ class Tasks(Base):
         finally:
             os.unlink(bad)
 
+    def test_mac_icon(self):
+        from agenda import launcher
+        self.assertEqual(launcher.applescript("/usr/bin/python3", '/Users/x/Mis "notas"/Agenda.pyw'),
+                         'do shell script "/usr/bin/python3 \'/Users/x/Mis \\"notas\\"/Agenda.pyw\'"')
+        for name in ("icon.icns", "icon-26.icns"):
+            data = (state.ROOT / "web" / name).read_bytes()
+            self.assertEqual((data[:4], int.from_bytes(data[4:8], "big")), (b"icns", len(data)))
+
     def test_opening_twice(self):
         """Con la Agenda ya abierta, --open enseña la que hay en vez de fallar por el puerto."""
         with mock.patch.dict(state.CFG, {"port": self.srv.server_port}), mock.patch("sys.argv", ["server.py", "--open"]), \
