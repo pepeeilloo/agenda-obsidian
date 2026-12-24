@@ -87,6 +87,7 @@ async function finishQuiz(){
   if (!Q || Q.over) return; Q.over = true;
   Q.bad = Q.qs.filter(q => Q.ans[q.id] !== q.ok); renderScore();
   if (!Object.keys(Q.ans).length) return;
+  const was = !Q.mix && !Q.partial && DATA.log.tests.filter(l => l.name === Q.name).pop(); Q.mud = !!was && was.ok/was.n < .5 && Q.bad.length <= Q.qs.length/2;      // aprobado, después de un suspenso
   const x = Q, id = x.mix ? x.subject : DATA.tests.find(t => t.name === x.name)?.subject, ok = x.qs.length - x.bad.length;
   try {
     await api("/api/cards", {before: exams().find(e => e.subject === id)?.due, results: x.qs.filter(q => x.ans[q.id]).map(q => ({name:q.test || x.name, n:q.n, ok:x.ans[q.id] === q.ok || x.ans[q.id] === "half", half:x.ans[q.id] === "half"}))});
@@ -97,7 +98,7 @@ async function finishQuiz(){
 function renderScore(){
   const n = Q.qs.length, ok = n - Q.bad.length, m = ok/n*10, t = DATA.tasks.find(t => !t.done && t.due <= todayISO() && testsIn(t).some(x => x.name === Q.name));
   $("#qz").innerHTML = `<div class="qtop"><b>${esc(Q.name)}</b><div class="sp"></div><button class="btn ghost" id="qOut">Cerrar</button></div>
-    <div class="qbody" style="justify-content:flex-start"><div style="display:flex;align-items:flex-end;gap:20px;margin:6px 0 14px"><div class="score">${m.toFixed(1).replace(".",",")}</div><div style="padding-bottom:9px;font-size:16px">${ok} de ${n} bien${Q.mix ? ". Las falladas vuelven mañana" : ", sin contar si los fallos restan"}${Q.saved ? "<br>Guardado en tu Registro de Obsidian" : ""}</div></div>
+    <div class="qbody" style="justify-content:flex-start"><div style="display:flex;align-items:flex-end;gap:20px;margin:6px 0 14px"><div class="score">${m.toFixed(1).replace(".",",")}</div><div style="padding-bottom:9px;font-size:16px">${ok} de ${n} bien${Q.mix ? ". Las falladas vuelven mañana" : ", sin contar si los fallos restan"}${Q.mud ? `<br>${MUD}` : ""}${Q.saved ? "<br>Guardado en tu Registro de Obsidian" : ""}</div></div>
     ${Q.bad.length ? Q.bad.map(q => `<div class="rev"><b>${Q.mix ? "" : `${q.n}. `}${md(q.q)}</b>${q.card ? `<p style="color:var(--green)">${md(q.a)}</p>` : `<p>${Q.ans[q.id] ? `Pusiste: ${md(q.options.find(o=>o.k===Q.ans[q.id]).t)}` : "En blanco"}</p><p style="color:var(--green)">Correcta: ${md(q.options.find(o=>o.k===q.ok).t)}</p>`}${q.why ? `<p>${md(q.why)}</p>` : ""}</div>`).join("") : `<p style="font-size:17px">Ni un fallo. Este tema lo tienes.</p>`}</div>
     <div class="foot" style="margin:0"><div class="sp"></div>${t ? `<button class="btn" id="qDone">Marcar la sesión como hecha</button>` : ""}${Q.bad.length ? `<button class="btn primary" id="qBad">Repetir ${plural(Q.bad.length,"el fallo","fallos").replace("1 el","el")}</button>` : ""}</div>`;
   $("#qOut").onclick = quitQuiz; if ($("#qBad")) $("#qBad").onclick = () => Q.mix ? startMix(Q.subject, Q.bad.map(q => ({...q, open:false})), true) : openTest({file:Q.file,name:Q.name}, Q.bad.map(q=>q.n));

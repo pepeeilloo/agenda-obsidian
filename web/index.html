@@ -25,7 +25,7 @@
     <button class="ib" id="moreBtn" title="Más: reorganizar, cerrar el día, ajustes…" aria-label="Más" aria-haspopup="menu"></button>
     <button class="btn primary" id="newBtn" title="Nueva tarea (N)">Nueva tarea</button>
   </header>
-  <main id="view"></main>
+  <main id="view"><div class="wait" role="status" aria-label="Cargando"><i></i></div></main>
 </div>
 
 <dialog id="editor"><form class="dlg" method="dialog" id="form">
@@ -55,8 +55,8 @@
 
 <dialog id="subj" tabindex="-1"><div class="dlg" id="subjIn"></div></dialog>
 <dialog id="pal"><input id="palQ" placeholder="Busca notas, PDF, tareas… o escribe una nueva" aria-label="Buscar" autocomplete="off"><div class="res" id="palRes"></div></dialog>
-<dialog id="focus" class="full"><div class="clip"><div class="ball" id="ball"></div></div><div class="sea"></div>
-  <div class="in"><h2 id="fTitle"></h2><p id="fSub"></p><div id="clock" role="timer"></div><div class="foot" id="fActs"></div></div></dialog>
+<dialog id="focus" class="full"><div class="clip"><div class="ball" id="ball"></div></div><div class="sea"></div><div id="fLoto"></div>
+  <div class="in"><h2 id="fTitle"></h2><p id="fSub"></p><p id="fOwl" hidden>Hasta los lotos duermen.</p><div id="clock" role="timer"></div><div class="foot" id="fActs"></div></div></dialog>
 <dialog id="quiz" class="full"><div class="qz" id="qz"></div></dialog>
 
 <dialog id="rewind" class="full"><div id="rwIn"></div></dialog>
@@ -86,7 +86,9 @@
 <div class="toast" id="toast" popover="manual" role="status"><span id="toastMsg"></span><button id="toastUndo">Deshacer</button></div>
 
 <script src="/js/core.js"></script>
+<script src="/js/loto.js"></script>
 <script src="/js/sky.js"></script>
+<script src="/js/paisaje.js"></script>
 <script src="/js/today.js"></script>
 <script src="/js/calendar.js"></script>
 <script src="/js/board.js"></script>

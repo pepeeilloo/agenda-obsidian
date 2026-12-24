@@ -59,7 +59,7 @@ def scan_vault():
             "tests": tests, "decks": decks, "log": read_log(), "grades": read_grades(), "transcript": read_transcript(), "habits": read_habits(),
             "closings": closings, "rewinds": read_rewinds(),
             "review": review_summary(tests, decks), "ui": ui_version(),
-            "settings": {k: cfg[k] for k in ("plan_rules", "focus", "accent", "tone", "city", "vault", "grades_file", "habits_file",
+            "settings": {k: cfg[k] for k in ("plan_rules", "focus", "accent", "tone", "city", "birthday", "vault", "grades_file", "habits_file",
                                              "registro_file", "ideas_file")},
             "subjects": [{k: x[k] for k in ("id", "name", "short", "color")} for x in subjects()]}
 

@@ -65,6 +65,7 @@ DEFAULTS = {
     "accent": "#ffb52e",
     "tone": "grafito",               # color del fondo: grafito, cafe, loto, bosque, pizarra o noche
     "city": {"name": "Madrid", "lat": 40.42, "lon": -3.70},   # para la salida y la puesta de sol
+    "birthday": "",                  # MM-DD, si se quiere
     # Huecos que usa «Reorganizar». En "days" caben excepciones: {"2026-12-25": {"max": 0}}
     "plan_rules": {"morning": ["10:30", "11:25", "12:20"], "afternoon": ["17:00", "17:55"],
                    "max": 4, "trip_max": 1, "weekend": True, "days": {}},

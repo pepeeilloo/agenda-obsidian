@@ -40,6 +40,7 @@ function closeFocus(){ F = null; sound("none"); saveF(); $("#focus").close(); dr
 function drawFocus(){
   drawRun(); if (!F || !$("#focus").open) return;
   const [sr,ss] = sunTimes(new Date()); $("#focus").style.cssText = skyVars(clockNow(),sr,ss);
+  if (!$("#fLoto").firstChild) $("#fLoto").innerHTML = lotoSVG(0);
   const rest = F.phase === "break", t = fTask();
   $("#fTitle").textContent = F.finished ? (rest ? "Se acabó el descanso" : F.did ? `${F.did} minutos hechos` : "Bloque terminado") : rest ? "Descanso" : F.title;
   sound(!F.finished && F.phase === "focus" && F.endAt ? soundName() : "none");
@@ -69,7 +70,9 @@ function drawRun(){ const b = $("#runBtn"); b.hidden = !F; if (F) b.innerHTML = 
 function tickFocus(){
   if (!F) return; const l = leftF(); drawRun();
   document.title = F.finished ? "Agenda" : `${mmss(l)} ${F.phase === "break" ? "descanso" : F.title}`;
-  if ($("#focus").open){ $("#clock").textContent = F.finished ? "" : mmss(l); $("#clock").style.display = F.finished ? "none" : ""; $("#ball").style.transform = `translateY(${F.finished ? 85 : 85 - innerHeight*.6*Math.min(1, l/F.total)}px)`; $("#fActs").style.marginTop = F.finished ? "auto" : ""; }
+  if ($("#focus").open){ $("#clock").textContent = F.finished ? "" : mmss(l); $("#clock").style.display = F.finished ? "none" : ""; $("#ball").style.transform = `translateY(${F.finished ? 85 : 85 - innerHeight*.6*Math.min(1, l/F.total)}px)`; $("#fActs").style.marginTop = F.finished ? "auto" : "";
+    $("#fLoto").firstChild?.style.setProperty("--open", F.finished || F.phase === "break" ? 1 : (1 - Math.min(1, l/F.total)).toFixed(3));      // se abre según avanza el bloque
+    $("#focus").classList.toggle("owl", isOwl()); $("#fOwl").hidden = !isOwl(); }
   if (F.endAt && !l){ const was = F.phase; sound("none"); chime(); notify(was === "break" ? "Se acabó el descanso" : "Bloque terminado", F.title); if (!$("#focus").open && !document.querySelector("dialog[open]")) $("#focus").showModal(); endFocus(); }
 }
 $("#runBtn").onclick = () => { $("#focus").showModal(); drawFocus(); };

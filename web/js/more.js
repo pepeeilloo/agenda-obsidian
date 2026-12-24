@@ -114,7 +114,7 @@ function applyTone(k){
 applyTone(store.get("agenda.tone","grafito"));   // antes de que lleguen los datos, para que no parpadee
 let setTab = "look";
 function openSettings(tab){
-  if (tab) setTab = tab; const S = DATA.settings, X = {accent:S.accent, tone:S.tone, focus:{...S.focus}, city:{...S.city}, plan_rules:structuredClone(S.plan_rules), subjects:DATA.subjects.map(s => ({...s})), vault:S.vault};
+  if (tab) setTab = tab; const S = DATA.settings, X = {accent:S.accent, tone:S.tone, focus:{...S.focus}, city:{...S.city}, birthday:S.birthday || "", plan_rules:structuredClone(S.plan_rules), subjects:DATA.subjects.map(s => ({...s})), vault:S.vault};
   const D = openAny("Ajustes", `<div class="set"><nav></nav><div class="pane"></div></div>${footer("Guardar", `<span class="note"></span>`)}`, "wide"), N = D.querySelector("nav"), P = D.querySelector(".pane"), tabs = [["look","Aspecto"],["study","Estudio"],["subj","Asignaturas"],["files","Carpeta y copias"]];
   $("#any").addEventListener("close", () => { applyAccent(DATA.settings.accent); applyTone(DATA.settings.tone); if (view === "hoy") render(); theme(store.get("agenda.theme","auto")); }, {once:true});
   const nm = (l, v, set, min, max, u="") => { const e = make(`<label class="ln"><span>${l}</span><span><input class="n" type="number" min="${min}" max="${max}" value="${v}"> ${u}</span></label>`); e.querySelector("input").oninput = x => set(+x.target.value); return e; };
@@ -131,7 +131,9 @@ function openSettings(tab){
       c.querySelector("select").onchange = e => { const f = CITIES.find(x => x[0] === e.target.value); X.city = f ? {name:f[0], lat:f[1], lon:f[2]} : {...X.city, name:"Otra"}; draw(); };
       const [la,lo] = c.querySelectorAll("input"); if (la){ la.oninput = () => X.city.lat = +la.value; lo.oninput = () => X.city.lon = +lo.value; }
       const p = "Notification" in window ? Notification.permission : "denied", n = make(`<div class="ln"><span>Avisos</span><span>${p === "granted" ? "Activados, con la Agenda abierta" : p === "denied" ? "Bloqueados en el ordenador o el navegador" : `<button type="button" class="btn">Activar avisos</button>`}</span></div>`);
-      if (n.querySelector("button")) n.querySelector("button").onclick = async () => { await Notification.requestPermission(); draw(); }; P.append(t, z, a, c, n);
+      if (n.querySelector("button")) n.querySelector("button").onclick = async () => { await Notification.requestPermission(); draw(); };       const [bm,bd] = X.birthday.split("-").map(Number), g = make(`<div class="ln"><span>Tu cumpleaños</span><span class="bd"><select aria-label="Día"><option value="0">–</option>${Array.from({length:31}, (_,i) => `<option value="${i+1}"${i+1 === bd ? " selected" : ""}>${i+1}</option>`).join("")}</select> <select aria-label="Mes"><option value="0">–</option>${MESES.map((m,i) => `<option value="${i+1}"${i+1 === bm ? " selected" : ""}>${m}</option>`).join("")}</select></span></div>`), [gd,gm] = g.querySelectorAll("select");
+      gd.onchange = gm.onchange = () => { const d = Math.min(+gd.value, [31,29,31,30,31,30,31,31,30,31,30,31][gm.value-1] || 31); if (d && +gd.value !== d) gd.value = d; X.birthday = d && +gm.value ? `${gm.value.padStart(2,"0")}-${String(d).padStart(2,"0")}` : ""; };
+      P.append(t, z, a, c, g, n);
     } else if (setTab === "study"){
       const R = X.plan_rules, hours = (l, k) => { const e = make(`<label class="ln"><span>${l}</span><input value="${R[k].join(", ")}" placeholder="10:30, 11:25"></label>`); e.querySelector("input").oninput = x => { const v = x.target.value.split(/[,\s]+/).filter(Boolean).map(parseTime); x.target.classList.toggle("bad", v.includes(null)); if (!v.includes(null)) R[k] = v; }; return e; };
       const w = make(`<label class="ln"><span>Estudiar en fin de semana</span><input type="checkbox"${R.weekend !== false ? " checked" : ""}></label>`); w.querySelector("input").onchange = e => R.weekend = e.target.checked;

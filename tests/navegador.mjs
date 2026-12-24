@@ -101,6 +101,15 @@ try {
     await p.click("#anyIn .icl .btn"); await p.waitForFunction(() => DATA.tasks.some(t => t.text === "Latín · Declinaciones" && t.kind === "estudio") && DATA.tasks.some(t => t.text === "Latín · Examen" && t.kind === "examen"));
     assert.deepEqual(errs, []); await p.close();
   });
+  await step("progreso: los tres detalles, con sus etiquetas dentro de la pantalla", async () => {
+    const p = await browser.newPage({locale:"es-ES", viewport:{width:1280, height:720}}), errs = watch(p); await p.goto(demo); await p.waitForFunction(() => DATA.tasks.length > 5); await wait(400); await closeAll(p); await go(p, "progress");
+    for (const k of ["hours","marks","subjects"]){
+      await p.click(`.prog nav [data-k=${k}]`); await wait(300);
+      const out = await p.evaluate(() => [".pond",".look"].map(s => { const el = document.querySelector(s), M = [...el.querySelectorAll("[data-t]")]; return [M.length, M.filter(m => { m.dispatchEvent(new PointerEvent("pointermove", {bubbles:true})); const r = el.querySelector(".tipbox").getBoundingClientRect(); return !r.width || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth; }).length]; }));
+      assert.ok(out.every(([n, bad]) => n && !bad), `${k}: ${JSON.stringify(out)}`);
+    }
+    assert.deepEqual(errs, []); await p.close();
+  });
   await step("cerrar el día apaga Hoy", async () => {
     const p = await browser.newPage({locale:"es-ES"}), errs = watch(p); await p.goto(demo); await p.waitForFunction(() => DATA.tasks.length > 5);
     await p.evaluate(async () => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); await api("/api/close", {date:dayToClose(), time:"22:00", text:"Bien", done:[], left:[]}); view = "hoy"; await load(); });

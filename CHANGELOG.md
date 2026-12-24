@@ -1,5 +1,13 @@
 # Cambios
 
+## 2.7.0
+
+- **Arreglado: en Progreso, la etiqueta de «Cuándo estudias» se salía de la pantalla** y no se podía leer.
+- **Hay un loto en el agua.** En Hoy se abre de día y se cierra de noche; cada cosa que tienes con hora es además su propio loto, en capullo hasta que la haces, en un lago entre montañas que cambia de luz con la hora. En el temporizador se abre según avanza el bloque, y al cerrar el día se duerme.
+- El rewind del mes termina con un ramo: una flor por cada día de estudio.
+- Puedes poner tu cumpleaños en Ajustes. Y hay algún secreto más que no contamos.
+- Progreso es ahora una sola página, más tranquila: una frase que dice cómo vas, un estanque donde cada día que estudias crece un loto y, debajo, asignaturas, horas o test, de uno en uno.
+
 ## 2.6.0
 
 - La Agenda se puede empaquetar para Microsoft Store. Esa versión la actualiza Windows; la de esta página sigue igual.

@@ -30,6 +30,8 @@ function renderGrades(){
   };
   V.querySelector("input").oninput = e => { guess = +e.target.value; draw(); }; draw(); return V;
 }
+// Aprobada con todas las notas puestas, aunque alguna parte saliera mal
+function risen(g){ const x = gradeInfo({rows:g.rows, min:g.min || 0}, 0), all = g.rows.length && g.rows.every(r => r.value !== null && !r.est); return !!all && x.got >= PASS && g.rows.every(r => !r.final || r.value >= (g.min || 0)) && g.rows.some(r => r.value < PASS); }
 let GE = null;
 function openGrades(id){
   const g = DATA.grades.find(x => x.subject === id);
@@ -59,6 +61,6 @@ function renderGE(){
   $("#gMin").oninput = e => { GE.min = readNum(e.target.value) || 0; calc(); };
   D.querySelector(".sim input").oninput = e => { GE.what = +e.target.value; calc(); };
   D.querySelector(".x").onclick = $("#gNo").onclick = () => $("#gradesDlg").close();
-  $("#gOk").onclick = async () => { if (await act("/api/grades", {subject:GE.id, min:GE.min || 0, rows:GE.rows}, "Notas guardadas")) $("#gradesDlg").close(); };
+  $("#gOk").onclick = async () => { const old = DATA.grades.find(x => x.subject === GE.id), mud = risen(GE) && !(old && risen(old)); if (await act("/api/grades", {subject:GE.id, min:GE.min || 0, rows:GE.rows}, mud ? `Asignatura aprobada. ${MUD}` : "Notas guardadas")) $("#gradesDlg").close(); };
   calc();
 }

@@ -615,6 +615,11 @@ class Safety(Base):
         self.assertEqual(self.data()["settings"]["tone"], "loto")
         self.assertEqual(self.call("/api/settings", {"tone": "fucsia"})[0], 409)
         self.ok("/api/settings", {"tone": "grafito"})
+        for b in ("02-29", "12-24", ""):
+            self.ok("/api/settings", {"birthday": b})
+            self.assertEqual(self.data()["settings"]["birthday"], b)
+        for b in ("13-01", "02-30", "hola"):
+            self.assertEqual(self.call("/api/settings", {"birthday": b})[0], 409)
 
 
 if __name__ == "__main__":

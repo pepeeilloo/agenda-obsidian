@@ -166,12 +166,13 @@ async function load(){
     const d = await api("/api/data");
     if (n !== loadN) return;
     DATA = d; $("#offline").hidden = true;
-    if (d.setup){ uiVersion = d.ui; return openSetup(); }
+    if (d.setup){ $("#view .wait")?.remove(); uiVersion = d.ui; return openSetup(); }
+    document.documentElement.classList.toggle("bday", isBirthday(d.settings.birthday));
     COLORS = Object.fromEntries(d.subjects.map(s => [s.id, s.color]));
     FOCUS_MIN = d.settings.focus.min; BREAK_MIN = d.settings.focus.break; applyAccent(d.settings.accent); applyTone(d.settings.tone);
     if (uiVersion && d.ui !== uiVersion && !document.querySelector("dialog[open]")) return location.reload();
     uiVersion = d.ui;
-  } catch { if (n === loadN) $("#offline").hidden = false; return; }
+  } catch { if (n === loadN){ $("#offline").hidden = false; $("#view .wait")?.remove(); } return; }
   render();
 }
 const ref = t => ({file:t.file, line:t.line, raw:t.raw});

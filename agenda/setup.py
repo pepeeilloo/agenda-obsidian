@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -83,6 +84,12 @@ def save_settings(data):
         if not (-65 <= lat <= 65 and -180 <= lon <= 180):
             raise ValueError("Esas coordenadas no me valen")
         new["city"] = {"name": str(c.get("name") or "")[:40], "lat": lat, "lon": lon}
+    if "birthday" in data:
+        b = str(data["birthday"] or "")
+        try:
+            new["birthday"] = b and datetime.strptime(f"2000-{b}", "%Y-%m-%d").strftime("%m-%d")
+        except ValueError:
+            raise ValueError("Esa fecha de cumpleaños no existe") from None
     if "plan_rules" in data:
         r = data["plan_rules"]
         slots = {k: sorted(set(r.get(k, []))) for k in ("morning", "afternoon")}

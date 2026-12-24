@@ -8,7 +8,7 @@ function sunTimes(d){
   const noon = 12 - city.lon/15 - eot/60 - d.getTimezoneOffset()/60;
   return [noon-half, noon+half];
 }
-const PAL = {night:["#060a24","#101a4a","#263372"], dawn:["#1f2a6b","#8a5a94","#f6a07c"], morn:["#1b52a3","#4f94d6","#f4d6ae"], noon:["#124fa6","#3a88d6","#9fd0f0"], aft:["#1d529e","#5f98cc","#f9cd8c"], set:["#28286b","#ab4f7d","#ff9a5a"], dusk:["#111a50","#3b3780","#8f5c93"]};
+const PAL = {night:["#060a24","#101a4a","#263372"], dawn:["#1f2a6b","#8a5a94","#f6a07c"], morn:["#23568f","#689fc9","#f4dcbc"], noon:["#1d5597","#4f93c9","#cfe4ea"], aft:["#24548f","#6f9fc4","#f6d9a8"], set:["#28286b","#ab4f7d","#ff9a5a"], dusk:["#111a50","#3b3780","#8f5c93"]};
 let NIGHT = null;   // los tres tonos de la noche dependen del fondo elegido
 function nightPal(){
   if (!NIGHT){ const c = getComputedStyle(document.documentElement); NIGHT = ["--n1","--n2","--n3"].map((v,i) => c.getPropertyValue(v).trim() || PAL.night[i]); }
@@ -20,6 +20,7 @@ function skyVars(h, sr, ss){
   let i = 0; while (i < st.length-2 && h >= st[i+1][0]) i++;
   const [h0,a] = st[i], [h1,b] = st[i+1], k = Math.min(1, Math.max(0, (h-h0)/(h1-h0||1)));
   const N = nightPal(), P = {...PAL, night:N, dusk:PAL.dusk.map((c,j) => mixc(c, N[j], .45))};
+  if (bday()) for (const k of new Set([a,b])) P[k] = P[k].map((c,j) => mixc(c, ["#a83468","#ee86ae","#ffd6e2"][j], .86));      // el estanque, de rosa
   const night = h < sr ? Math.min(1,(sr-h)/1.2) : h > ss ? Math.min(1,(h-ss)/1.6) : 0;
   return `--s1:${mixc(P[a][0],P[b][0],k)};--s2:${mixc(P[a][1],P[b][1],k)};--s3:${mixc(P[a][2],P[b][2],k)};--night:${night.toFixed(2)}`;
 }
@@ -38,13 +39,15 @@ function heroText(){
     return {t, when: isExam(t) && m > n ? `Hoy tienes examen, dentro de ${span(m-n)}` : when, title: p.name || p.rest, sub: isExam(t) ? `${p.rest === p.name ? "Examen" : p.rest} a las ${t.time || "(sin hora)"}. Repasa ligero, come algo y sal con tiempo.` : p.name ? p.rest : ""};
   }
   const did = DATA.tasks.some(x => x.due === td && x.done), nx = DATA.tasks.filter(x => x.due > td && !x.done && !isEvent(x)).sort(byWhen)[0];
-  return {t:null, when: cap(longDate(new Date())), title: did ? "Has acabado lo de hoy" : "Hoy no tienes nada", sub: nx ? `Lo siguiente, ${friendlyDate(nx.due)}${nx.time ? ` a las ${nx.time}` : ""}: ${oneLine(nx)}` : ""};
+  return {t:null, when: cap(longDate(new Date())), title: did ? "Has acabado lo de hoy" : dayTasks(td).length ? "Hoy no tienes nada" : "Hoy el estanque está en calma", sub: nx ? `Lo siguiente, ${friendlyDate(nx.due)}${nx.time ? ` a las ${nx.time}` : ""}: ${oneLine(nx)}` : ""};
 }
+let bloomed = null;   // lotos ya abiertos, para que el que se acaba de hacer se abra a la vista
 function renderSky(){
   const h = clockNow(), [sr,ss] = sunTimes(new Date()), T = heroText(), td = todayISO();
   const lit = Math.max(DATA.tasks.filter(t => t.done && isStudy(t) && (t.doneDate || t.due) === td).length, DATA.log.focus.filter(f => f.date === td && f.min >= FOCUS_MIN*.8).length);   // una estrella por sesión
-  const el = make(`<section class="sky" style="${skyVars(h,sr,ss)}"><div class="stars"></div><div class="sea"></div><div class="day-arc"></div><div class="scrim" style="pointer-events:none"></div>
-    <div class="now"><div class="when">${esc(T.when)}${lit ? `<span class="lit" title="${plural(lit,"sesión hecha hoy","sesiones hechas hoy")}" role="img" aria-label="${plural(lit,"sesión hecha hoy","sesiones hechas hoy")}">${icon("star").repeat(Math.min(lit,8))}</span>` : ""}</div><h2>${esc(T.title)}</h2>${T.sub ? `<p title="${esc(T.sub)}">${esc(T.sub)}</p>` : ""}<div class="acts"></div></div></section>`);
+  const el = make(`<section class="sky" style="${skyVars(h,sr,ss)}"><div class="day-arc up"></div><div class="sea"></div>${REEDS}<div class="scrim" style="pointer-events:none"></div><div class="day-arc pads"></div>
+    <div class="now"><div class="when">${bday() ? "Feliz cumpleaños. " : ""}${isOwl() ? "Hasta los lotos duermen. " : ""}${esc(T.when)}${lit ? `<span class="lit" title="${plural(lit,"sesión hecha hoy","sesiones hechas hoy")}" role="img" aria-label="${plural(lit,"sesión hecha hoy","sesiones hechas hoy")}">${icon("star").repeat(Math.min(lit,8))}</span>` : ""}</div><h2>${esc(T.title)}</h2>${T.sub ? `<p title="${esc(T.sub)}">${esc(T.sub)}</p>` : ""}<div class="acts"></div></div></section>`);
+  pondLife(el, h, sr, ss, !dayTasks(td).length);
   const A = el.querySelector(".acts");
   const add = (html, fn, cls="") => { const b = make(`<button class="btn ${cls}">${html}</button>`); b.onclick = fn; A.appendChild(b); };
   const again = t => DATA.review[t.subject] && add(`${icon("quiz")}Repasar 10`, () => openReview(t.subject));
@@ -70,24 +73,28 @@ function renderSky(){
   const items = dayTasks(td).filter(t => t.time).sort(byWhen);
   const hs = items.map(t => mins(t.time)/60), h0 = Math.floor(Math.min(9, ...hs)), h1 = Math.ceil(Math.max(21, ...hs.map(x => x+.5)));
   requestAnimationFrame(() => {
-    const box = el.querySelector(".day-arc"), w = box.clientWidth, H = el.clientHeight; if (!w) return;
-    const hor = H - 66, amp = hor - 44, X = v => (v-h0)/(h1-h0)*w;
+    const box = el.querySelector(".pads"), w = box.clientWidth, H = el.clientHeight; if (!el.clientWidth) return;
+    if (!w){ paintScene(el, {x:el.clientWidth*.72, y:58, day:h > sr && h < ss}); return; }      // ventana estrecha: solo el paisaje
+    const hor = H - el.querySelector(".sea").clientHeight, amp = hor - 44, X = v => (v-h0)/(h1-h0)*w;
     const up = v => { const u = (v-sr)/(ss-sr); return hor - amp*4*u*(1-u); };
-    let d = ""; for (let i=0;i<=40;i++){ const v = sr + (ss-sr)*i/40; d += `${i?"L":"M"}${X(v).toFixed(1)} ${up(v).toFixed(1)}`; }
     const day = h > sr && h < ss, sx = Math.min(w-20, Math.max(8, X(h))), sy = day ? up(h) : 58;
-    let ticks = ""; for (let v = Math.ceil(h0/3)*3; v <= h1; v += 3) ticks += `<text x="${X(v)}" y="${H-10}" text-anchor="middle" opacity=".8">${v}:00</text>`;
+    let ticks = ""; for (let v = Math.ceil(h0/3)*3; v <= h1; v += 3) if (X(v) < w-30) ticks += `<text x="${X(v)}" y="${H-10}" text-anchor="middle" opacity=".8">${v}:00</text>`;
     const lab = `${String(new Date().getHours()).padStart(2,"0")}:${String(new Date().getMinutes()).padStart(2,"0")}`, right = sx < w-80;
-    box.innerHTML = `<svg aria-hidden="true"><defs><linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe2a0" stop-opacity="${day?.65:.28}"/><stop offset="1" stop-color="#ffe2a0" stop-opacity="0"/></linearGradient></defs>
-      <path d="${d}" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="1.5" stroke-dasharray="2 6" stroke-linecap="round"/>
-      <path d="M${sx-9} ${hor}h18l16 66h-50z" fill="url(#gl)"/>${ticks}
-      ${day ? `<circle cx="${sx}" cy="${sy}" r="34" fill="#ffe7ad" opacity=".28"/><circle cx="${sx}" cy="${sy}" r="19" fill="#ffd469"/>` : `<circle cx="${sx}" cy="${sy}" r="30" fill="#fff" opacity=".09"/><g transform="translate(${sx} ${sy})">${moonG(16)}</g>`}
-      <text x="${sx+(right?40:-40)}" y="${sy+6}" text-anchor="${right?"start":"end"}" style="font-size:19px;font-weight:600">${lab}</text></svg>`;
-    let px = -99, lift = false;
+    paintScene(el, {x:box.offsetLeft + sx, y:sy, day});
+    el.querySelector(".up").innerHTML = day ? "" : `<svg aria-hidden="true"><g transform="translate(${sx} ${sy})">${moonG(16)}</g></svg>`;
+    const glint = [30,16,36,22,44,14,30,20].map((g,i) => `<path d="M${sx-g/2+[0,7,-5,-12,4,14,-8,6][i]} ${hor+5+i*8}h${g}" stroke="${day ? "#ffe2a0" : "#f3eedf"}" stroke-opacity="${((day ? .75 : .4)*(1-i/9)).toFixed(2)}" stroke-width="1.8" stroke-linecap="round"/>`).join("");
+    box.innerHTML = `<svg aria-hidden="true"><g class="glint">${glint}</g>${ticks}<text x="${sx+(right?40:-40)}" y="${Math.min(sy+6, hor-14)}" text-anchor="${right?"start":"end"}" style="font-size:19px;font-weight:600">${lab}</text></svg>`;
+    // cada cosa del día es un loto: en capullo hasta que se hace
+    let px = -99, back = false; const seen = new Set();
     items.forEach(t => {
-      const p = parts(t), x = X(mins(t.time)/60); const w0 = Math.max(32, (p.short || cap(p.rest).slice(0,5)).length*8+14); lift = x - w0/2 < px && !lift; px = Math.max(px, x + w0/2 + 3);
-      const b = make(`<button class="mark${t.done?" done":""}${T.t && t.raw===T.t.raw && t.time===T.t.time?" next":""}" style="--c:${colorOf(t)};left:${x}px;top:${hor + (lift ? -20 : 12)}px" title="${esc(t.time+" "+oneLine(t))}">${esc(p.short || cap(p.rest).slice(0,5))}</button>`);
+      const p = parts(t), x = X(mins(t.time)/60), next = T.t && t.raw === T.t.raw && t.time === T.t.time, gone = (isClass(t) || isEvent(t)) && mins(t.time) + 50 < nowMin();
+      const key = t.time + oneLine(t), full = t.done || gone, fresh = full && bloomed && !bloomed.has(key); if (full) seen.add(key);
+      back = x - px < 62 && !back; px = x;
+      const b = make(`<button class="mark${t.done || gone ? " done" : ""}${next ? " next" : ""}${back ? " back" : ""}" style="--c:${colorOf(t)};left:${x}px;top:${hor + (back ? 24 : Math.min(54, H-hor-44))}px" title="${esc(t.time+" "+oneLine(t))}">${lotoSVG(full && !fresh ? 1 : next ? .4 : .08)}<span>${esc(p.short || cap(p.rest).slice(0,5))}</span></button>`);
       b.onclick = () => openEditor({task:t}); draggable(b, t); box.appendChild(b);
+      if (fresh) setTimeout(() => b.firstElementChild.style.setProperty("--open", 1), 60);
     });
+    bloomed = seen;
   });
   return el;
 }

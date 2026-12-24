@@ -96,7 +96,7 @@ test("calcula en qué días cae algo que se repite", () => {
 
 // La noche y el rewind, con un reloj que se puede mover
 const at = when => { box.Date = class extends Date { constructor(...a){ a.length ? super(...a) : super(when); } static now(){ return new Date(when).getTime(); } }; };
-vm.runInContext(js("progress.js") + js("night.js") + js("rewind.js") + ";Object.assign(globalThis.API, {closedDay, dayToClose, span7, recap, prose, moonPhase, freshRewind, store});", box);
+vm.runInContext(js("loto.js") + js("progress.js") + js("night.js") + js("rewind.js") + ";Object.assign(globalThis.API, {lotoOpen, isOwl, isBirthday, bouquet, risen, tipTop, curve, closedDay, dayToClose, span7, recap, prose, moonPhase, freshRewind, store});", box);
 const night = {time:"23:00", text:"Bien", done:[], left:[]};
 test("de madrugada se cierra el día anterior, y a las cinco empieza el nuevo", () => {
   box.API.setData({closings:{"2030-03-04":night}});
@@ -162,4 +162,39 @@ test("index.html carga todos los ficheros y ningún nombre choca", () => {
   assert.deepEqual([...order].sort(), fs.readdirSync(path.join(__dirname, "..", "web", "js")).sort());
   const all = order.map(js); assert.doesNotThrow(() => new vm.Script(all.join("\n;\n")));
   const fns = all.flatMap(s => [...s.matchAll(/^(?:async )?function\*? (\w+)/gm)].map(m => m[1])); assert.equal(new Set(fns).size, fns.length);
+});
+
+test("la etiqueta de un gráfico nunca se sale de su caja", () => {
+  for (const [top, bottom] of [[36,280],[0,300],[120,280],[4,20],[270,300]]){ const y = box.API.tipTop(top, bottom, 28, 300); assert.ok(y >= 0 && y + 28 <= 300, `${top}-${bottom}: ${y}`); }
+});
+
+test("la curva de Progreso pasa por todos los días y no baja de cero", () => {
+  const P = [0,0,3,1,1,5,0,0,2].map((v,i) => ({x:i*10, y:100-v*10})), d = box.API.curve(P), C = d.match(/-?[\d.]+/g).map(Number);
+  assert.strictEqual((d.match(/C/g) || []).length, P.length-1);
+  for (let i = 1; i < P.length; i++){ const [,y1,,y2,x,y] = C.slice(2+(i-1)*6, 2+i*6), lo = Math.min(P[i-1].y, P[i].y), hi = Math.max(P[i-1].y, P[i].y);
+    assert.deepEqual([x,y], [P[i].x, P[i].y]); for (const c of [y1,y2]) assert.ok(c >= lo-.1 && c <= hi+.1, `tramo ${i}: ${c}`); }
+  assert.strictEqual(box.API.curve([]), "");
+});
+
+test("el loto se abre de día y se cierra de noche", () => {
+  const f = h => box.API.lotoOpen(h, 8, 18);
+  assert.deepEqual([f(3), f(13), f(23)], [0,1,0]); assert.ok(f(8.5) > 0 && f(8.5) < 1 && f(17.5) > 0 && f(17.5) < 1);
+  assert.deepEqual([1,2,4,5].map(h => box.API.isOwl(new Date(2030,2,4,h,30))), [false,true,true,false]);
+});
+
+test("el cumpleaños sale su día, también si es el 29 de febrero", () => {
+  const b = (v, ...d) => box.API.isBirthday(v, new Date(...d));
+  assert.ok(b("03-04",2030,2,4)); assert.ok(!b("03-04",2030,2,5)); assert.ok(!b("",2030,2,4)); assert.ok(!b(undefined,2030,2,4));
+  assert.ok(b("02-29",2028,1,29)); assert.ok(!b("02-29",2028,1,28)); assert.ok(b("02-29",2030,1,28));
+});
+
+test("solo hay loto si hubo barro: aprobar con alguna parte suspensa", () => {
+  const g = (a, b, o={}) => ({min:4, rows:[{value:a, weight:40, est:false, final:false}, {value:b, weight:60, est:false, final:true, ...o}]}), r = (...x) => box.API.risen(g(...x));
+  assert.ok(r(3,8)); assert.ok(!r(6,8)); assert.ok(!r(3,5)); assert.ok(!r(10,3)); assert.ok(!r(3,null)); assert.ok(!r(3,8,{est:true}));
+});
+
+test("el ramo del mes lleva una flor por día estudiado", () => {
+  const day = (k, v) => ({k, v, sub:[]}), n = t => (t.match(/<title>/g) || []).length;
+  assert.strictEqual(box.API.bouquet([day("2030-03-01",0)], "marzo", false), "");
+  for (const c of [1,2,31]){ const h = box.API.bouquet(Array.from({length:c}, (_,i) => day(`2030-03-${String(i+1).padStart(2,"0")}`, i%5+.5)), "marzo", false); assert.strictEqual(n(h), c); assert.doesNotMatch(h, /NaN|undefined/); }
 });

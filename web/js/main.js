@@ -88,9 +88,9 @@ async function moveIn(){
     if (old.length){ old.forEach(([k, v]) => store.set(k, v)); location.reload(); return new Promise(() => {}); }
   } catch {}
 }
-moveIn().then(load).then(() => { listen(); if (DATA.setup) return; remind(); if (F) tickFocus(); if (!store.get("agenda.welcomed3")){ store.set("agenda.welcomed3","1"); openHelp(); } });
+moveIn().then(load).then(() => { listen(); if (DATA.setup || !DATA.settings) return; hello(); remind(); if (F) tickFocus(); if (!store.get("agenda.welcomed3")){ store.set("agenda.welcomed3","1"); openHelp(); } });
 let minute = nowMin();
-setInterval(() => { if (F) tickFocus(); tickQuiz(); if (minute !== nowMin()){ minute = nowMin(); if (DATA.setup) return; remind(); if (view === "hoy" && !menuEl && !document.querySelector("dialog[open]")) render(); } }, 500);
+setInterval(() => { if (F) tickFocus(); tickQuiz(); if (minute !== nowMin()){ minute = nowMin(); if (DATA.setup) return; store.set("agenda.seen", todayISO()); remind(); if (view === "hoy" && !menuEl && !document.querySelector("dialog[open]")) render(); } }, 500);
 window.addEventListener("focus", load);
 let resizeT; window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(render, 120); });
 window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });      // Safari, al volver atrás, enseña la página congelada

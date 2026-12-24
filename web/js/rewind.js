@@ -46,6 +46,7 @@ function drawRewind(play=false){
     L.appendChild(r);
   });
   if (!show.length) L.innerHTML = `<p class="none">${td < a ? "Todavía no ha llegado." : "Este mes no tiene nada apuntado. Al cerrar el día, tu frase aparecerá aquí."}</p>`;
+  if (!week && show.length) L.insertAdjacentHTML("beforeend", bouquet(R.days, MESES[A.getMonth()], going));
   // el resumen
   const cmp = (x, y, u) => !y ? "" : x === y ? `igual que ${u}` : `${Math.abs(x-y)} ${x > y ? "más" : "menos"} que ${u}`, u = week ? "la anterior" : "el mes anterior", top = Math.max(1, ...R.subjects.map(s => s.v)), S = X.querySelector("aside");
   S.innerHTML = `${story ? `<div class="story">${prose(story)}</div>` : ""}
