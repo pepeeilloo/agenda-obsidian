@@ -1,2 +1,2 @@
 """Agenda: tu calendario de estudio, dentro de tu vault de Obsidian."""
-__version__ = "2.7.0"
+__version__ = "2.7.1"

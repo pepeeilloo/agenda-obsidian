@@ -1,5 +1,9 @@
 # Cambios
 
+## 2.7.1
+
+- **Arreglado: en Mac, la app descargada abría una página con el error «not found»** en vez de la Agenda. Tus notas no se tocan. Descárgala otra vez y arrástrala a Aplicaciones.
+
 ## 2.7.0
 
 - **Arreglado: en Progreso, la etiqueta de «Cuándo estudias» se salía de la pantalla** y no se podía leer.

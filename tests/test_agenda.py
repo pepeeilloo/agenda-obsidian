@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -601,6 +602,23 @@ class Safety(Base):
         self.assertEqual(self.call("/../config.json")[0], 404)
         self.assertEqual(self.call("/..%2fserver.py")[0], 404)
         self.assertEqual(self.call("/api/test?file=../fuera.md")[0], 409)
+
+    def test_web_behind_a_link(self):
+        """En la app de Mac, web/ es un enlace a otra carpeta: la página tiene que salir igual."""
+        from agenda import web
+        root = TMP / "enlace"
+        root.mkdir()
+        (root / "secreto.txt").write_text("x", encoding="utf-8")
+        if os.name == "nt":
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(root / "web"), str(web.ROOT / "web")], check=True, stdout=subprocess.DEVNULL)
+        else:
+            (root / "web").symlink_to(web.ROOT / "web", target_is_directory=True)
+        with mock.patch.object(web, "ROOT", root):
+            for p in ("/", "/app.css", "/js/core.js"):
+                self.assertIsNotNone(web.static_file(p), p)
+            for p in ("/../secreto.txt", "/js/../../secreto.txt", "/js", "/no-existe.js", "/C:/Windows/win.ini", "/..\\secreto.txt"):
+                self.assertIsNone(web.static_file(p), p)
+        (root / "web").rmdir() if os.name == "nt" else (root / "web").unlink()
 
     def test_settings(self):
         self.assertEqual(self.call("/api/settings", {"focus": {"min": 1, "break": 5, "goal": 0}})[0], 409)

@@ -7,6 +7,7 @@ import threading
 import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from socketserver import TCPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -90,7 +91,7 @@ CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline';
 def static_file(path):
     """Fichero de web/ que corresponde a una dirección, o None."""
     web = ROOT / "web"
-    p = (web / ("index.html" if path == "/" else path.lstrip("/"))).resolve()
+    p = Path(os.path.abspath(web / ("index.html" if path == "/" else path.lstrip("/"))))      # sin seguir enlaces: en la app de Mac, web/ es uno
     return p if web in p.parents and p.is_file() else None
 
 

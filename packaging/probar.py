@@ -5,6 +5,7 @@ import hashlib
 import http.server
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -32,6 +33,16 @@ def call(path, body=None):
             return json.load(r)
     except urllib.error.HTTPError as e:
         return {"code": e.code, **json.load(e)}
+
+
+def page():
+    """La página y todo lo que carga, como los pide el navegador."""
+    def get(path):
+        with urllib.request.urlopen(URL + path, timeout=30) as r:
+            return r.read()
+    files = re.findall(r'(?:src|href)="(/[^"]+)"', get("/").decode("utf-8"))
+    assert len(files) > 15 and all(get(f) for f in files), files
+    print(f"  la página sale entera, con sus {len(files)} archivos")
 
 
 def version(want, secs=60):
@@ -140,6 +151,7 @@ if MAC:
     launch()                           # en Windows la abre el instalador
 version(WANT)
 assert call("/api/data").get("setup"), "no sale la bienvenida"
+page()
 if not MAC:
     launch()
     until(lambda: js("DATA.setup") is True, "que la ventana enseñe la bienvenida")
@@ -239,6 +251,7 @@ publish(hashlib.sha256(new.read_bytes()).hexdigest())
 r = call("/api/install", {})
 assert r.get("ok"), (r, (DATA / "agenda.log").read_text(encoding="utf-8"))
 version("9.9.9", 120)
+page()
 d = call("/api/data")
 assert len(d["tasks"]) == 2 and [s["name"] for s in d["subjects"]] == ["Química Analítica"], d
 time.sleep(4)
