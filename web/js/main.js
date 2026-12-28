@@ -52,7 +52,7 @@ function nextTheme(){ const o = ["auto","light","dark"], v = o[(o.indexOf(store.
 $("#moreBtn").onclick = () => { const b = $("#moreBtn").getBoundingClientRect(); openMenu(moreItems(), {x:b.right - 280, y:b.bottom + 6}); };
 function openHelp(){
   const p = "Notification" in window ? Notification.permission : "denied";
-  $("#notifTxt").textContent = p === "granted" ? "Activados: te aviso a la hora de cada tarea y al acabar un bloque, con la Agenda abierta." : p === "denied" ? "Bloqueados en el navegador. Verás los avisos dentro de la Agenda." : "Para avisarte a la hora de cada tarea y al acabar un bloque, con la Agenda abierta.";
+  $("#notifTxt").textContent = p === "granted" ? "Activados: te aviso a la hora de cada tarea y al acabar un bloque, con la Agenda abierta." : p === "denied" ? "Bloqueados en el ordenador o el navegador. Verás los avisos dentro de la Agenda." : "Para avisarte a la hora de cada tarea y al acabar un bloque, con la Agenda abierta.";
   $("#notifBtn").hidden = p !== "default"; document.querySelectorAll("dialog[open]").forEach(d => d.close()); $("#help").showModal();
 }
 $("#notifBtn").onclick = async () => { await Notification.requestPermission(); $("#help").close(); openHelp(); };
@@ -75,10 +75,10 @@ document.addEventListener("keydown", e => {
 
 /* ---------- arranque ---------- */
 if (!window.CSS?.supports?.("color","light-dark(#fff,#000)"))document.body.prepend(make(`<div class="offline">Tu navegador es antiguo y la Agenda se verá mal. Actualízalo o usa otro.</div>`));
-// La app de Windows ya tiene ventana propia: la primera vez, trae lo que la Agenda guardaba en el navegador
+// La app descargable tiene ventana propia: la primera vez, trae lo que la Agenda guardaba en el navegador
 async function moveIn(){
-  if (!/Win/.test(navigator.platform)) return;
-  if (!window.chrome?.webview){
+  if (!/Win|Mac/.test(navigator.platform)) return;
+  if (!window.chrome?.webview && !window.agendaMac){
     const keep = {}; try { for (const k of Object.keys(localStorage)) if (k.startsWith("agenda.") && k !== "agenda.focus") keep[k] = localStorage[k]; } catch {}
     api("/api/prefs", {keep}).catch(() => {}); return;
   }

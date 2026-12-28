@@ -36,7 +36,7 @@ def version_at(url):
 
 
 def show(url):
-    """El navegador. En Windows, en una ventana sin pestañas ni barra de direcciones."""
+    """El navegador. En Windows, sin pestañas ni barra de direcciones."""
     if os.name == "nt":
         local = os.environ.get("LOCALAPPDATA", "")
         for exe in (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -73,7 +73,7 @@ def open_agenda(command):
             if there in (None, __version__):
                 break
         else:
-            alert(f"Ya hay otra Agenda abierta (la versión {there}).\n\nCierra su ventana del navegador, espera unos segundos y vuelve a abrir esta.")
+            alert(f"Ya hay otra Agenda abierta (la versión {there}).\n\nCierra su ventana, espera unos segundos y vuelve a abrir esta.")
     if not there:
         S.HOME.mkdir(parents=True, exist_ok=True)              # la primera vez no existe
         # En la app de la tienda, Windows guarda HOME en otro sitio y no vale como carpeta de trabajo
@@ -87,7 +87,7 @@ def open_agenda(command):
                   f"Más detalles en:\n{S.HOME / 'agenda.log'}")
     if QUIET in sys.argv:
         return
-    if FROZEN and os.name == "nt":
+    if FROZEN and sys.platform in ("win32", "darwin"):
         from .window import run
         if run(url):
             return

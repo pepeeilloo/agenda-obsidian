@@ -1,22 +1,57 @@
-"""Ventana propia de la app de Windows, con el motor web del sistema (WebView2). Si no está, la Agenda usa el navegador."""
+"""Ventana propia de la app descargable, con el motor web del sistema. Si no puede, la Agenda usa el navegador.
+Aquí está la de Windows (WebView2). La de Mac, en window_mac.py."""
 import ctypes
 import json
 import os
+import subprocess
 import sys
 import urllib.request
 import webbrowser
+from pathlib import Path
 
 from .state import CFG, HOME, ROOT, log
 
-PREFS = HOME / "navegador.json"        # lo que la Agenda guardaba en Edge antes de tener ventana propia
+PREFS = HOME / "navegador.json"        # lo que la Agenda guardaba en el navegador antes de tener ventana propia
 
 
 def _mutex():
     return f"Local\\AgendaVentana{int(CFG['port'])}"
 
 
+def _hold():
+    """En Mac, el archivo que tiene cogido la ventana abierta, con su número de proceso. None si ya lo tiene otra."""
+    import fcntl
+    HOME.mkdir(parents=True, exist_ok=True)
+    f = open(HOME / "ventana.pid", "a+", encoding="utf-8")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return None
+    f.truncate(0)
+    f.write(str(os.getpid()))
+    f.flush()
+    return f
+
+
+def _mac_pid():
+    """Número de proceso de la ventana de Mac abierta, o 0."""
+    import fcntl
+    try:
+        with open(HOME / "ventana.pid", encoding="utf-8") as f:
+            try:
+                fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                return 0
+            except OSError:
+                return int(f.read() or 0)
+    except (OSError, ValueError):
+        return 0
+
+
 def is_open():
-    """¿Hay una ventana propia abierta?"""
+    """¿Hay una ventana propia abierta? En Mac, dice qué proceso es."""
+    if sys.platform == "darwin":
+        return _mac_pid()
     if os.name != "nt":
         return False
     k = ctypes.WinDLL("kernel32")
@@ -67,6 +102,8 @@ def outside(uri):
 
 def run(url):
     """Abre la ventana y espera a que se cierre. False si este ordenador no puede: entonces toca el navegador."""
+    if sys.platform == "darwin":
+        return _run_mac(url)
     k = ctypes.WinDLL("kernel32", use_last_error=True)
     k.CreateMutexW.restype = ctypes.c_void_p
     mine = k.CreateMutexW(None, False, _mutex())
@@ -80,6 +117,21 @@ def run(url):
         return False
     finally:
         k.CloseHandle(ctypes.c_void_p(mine))
+
+
+def _run_mac(url):
+    held = _hold()
+    if not held:                       # ya hay una: el Mac la trae delante
+        subprocess.run(["/usr/bin/open", str(Path(sys.executable).resolve().parents[2])])
+        return True
+    try:
+        from .window_mac import run as mac
+        return mac(url)
+    except Exception as e:  # noqa: BLE001
+        log(f"sin ventana propia, uso el navegador: {type(e).__name__}: {e}")
+        return False
+    finally:
+        held.close()
 
 
 def _window(url):
@@ -140,9 +192,9 @@ def _window(url):
 
 
 def prefs(data=None):
-    """Guarda lo que había en el navegador, o lo devuelve para la ventana propia. Solo en la app de Windows."""
+    """Guarda lo que había en el navegador, o lo devuelve para la ventana propia. Solo en la app descargable."""
     keep = (data or {}).get("keep")
-    if os.name != "nt" or not getattr(sys, "frozen", False):
+    if sys.platform not in ("win32", "darwin") or not getattr(sys, "frozen", False):
         return {"prefs": {}}
     if isinstance(keep, dict):
         ok = {k: v for k, v in keep.items() if k.startswith("agenda.") and isinstance(v, str)}

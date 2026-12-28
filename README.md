@@ -43,7 +43,7 @@ Además:
 | **Windows** 10 u 11 | **[Descargar Agenda-Windows.exe](https://github.com/pepeeilloo/agenda-obsidian/releases/latest/download/Agenda-Windows.exe)** |
 | **Linux** | [Desde el código](#desde-el-código) |
 
-No hay que instalar nada más. En Windows tiene su propia ventana; en Mac se abre en tu navegador, que debe ser de 2024 o más nuevo (Safari 17.5).
+No hay que instalar nada más. Tiene su propia ventana. Si tu Mac no está al día, se abre en el navegador, que debe ser de 2024 o más nuevo (Safari 17.5).
 
 ### En Mac
 

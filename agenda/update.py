@@ -58,7 +58,7 @@ def check(_data=None):
     if STORE:                          # sin preguntar a GitHub
         return {"current": __version__, "store": True}
     v, asset = latest()
-    return {"current": __version__, "latest": v, "newer": numbers(v) > numbers(__version__), "auto": bool(FROZEN and asset), "window": is_open(), "page": PAGE}
+    return {"current": __version__, "latest": v, "newer": numbers(v) > numbers(__version__), "auto": bool(FROZEN and asset), "window": bool(is_open()), "page": PAGE}
 
 
 def install(_data=None):
@@ -131,8 +131,11 @@ def mac(dmg, tmp):
         shutil.rmtree(app, ignore_errors=True)
         shutil.move(old, app)          # se queda la que había
         raise
-    subprocess.Popen(["/bin/sh", "-c", 'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open -n "$2" --args "$3"',
-                      "sh", str(os.getpid()), str(app), QUIET], cwd="/", **detached())
+    # Espera a que se apague esta Agenda, cierra su ventana si la tenía y abre la nueva igual que estaba
+    own = is_open()
+    subprocess.Popen(["/bin/sh", "-c", 'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; [ "$3" = 0 ] && exec /usr/bin/open -n "$2" --args "$4"; '
+                      'kill "$3"; while kill -0 "$3" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open -n "$2"',
+                      "sh", str(os.getpid()), str(app), str(own), QUIET], cwd="/", **detached())
 
 
 def windows(setup, _tmp):

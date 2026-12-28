@@ -1,5 +1,14 @@
 # Cambios
 
+## 2.8.0
+
+**En Mac, la Agenda tiene su propia ventana.** Ya no se abre en Safari: sale con su nombre y su icono en el Dock.
+
+- Si ya está abierta, el icono la trae delante en vez de abrir otra. Al cerrarla, se apaga.
+- Conserva lo que tenías guardado en el navegador, como el tema o la nota objetivo. Para eso, actualiza desde **Más → Buscar actualizaciones** y, la primera vez, ciérrala en el navegador y ábrela con su icono.
+- Los avisos los da el Mac: la primera vez te pide permiso otra vez.
+- Si tu macOS es antiguo, se sigue abriendo en el navegador.
+
 ## 2.7.1
 
 - **Arreglado: en Mac, la app descargada abría una página con el error «not found»** en vez de la Agenda. Tus notas no se tocan. Descárgala otra vez y arrástrala a Aplicaciones.

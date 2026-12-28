@@ -318,13 +318,13 @@ class Tasks(Base):
             self.assertRaises(LookupError, update.install)
 
     def test_window_prefs(self):
-        """La ventana de Windows recibe lo que había en el navegador; los demás no guardan nada."""
+        """La ventana propia recibe lo que había en el navegador; los demás no guardan nada."""
         from agenda import window
         keep = {"keep": {"agenda.goal": "9", "otra": "x", "agenda.n": 3}}
         with tempfile.TemporaryDirectory() as d, mock.patch.object(window, "PREFS", Path(d) / "p.json"):
             self.assertEqual(self.ok("/api/prefs", keep)["prefs"], {})
             self.assertFalse(window.PREFS.exists())
-            with mock.patch.object(window.os, "name", "nt"), mock.patch("sys.frozen", True, create=True):
+            with mock.patch.object(window.sys, "platform", "darwin"), mock.patch("sys.frozen", True, create=True):
                 window.prefs(keep)
                 self.assertEqual(window.prefs(), {"prefs": {"agenda.goal": "9"}})
 
@@ -337,6 +337,18 @@ class Tasks(Base):
             self.assertIn(f"'/VENTANA={int(own)}'", ps)
             self.assertEqual("CloseMainWindow" in ps, own)
             self.assertIn("o''x", ps)
+
+    @unittest.skipIf(os.name == "nt", "solo Mac y Linux")
+    def test_window_mac(self):
+        """En Mac, la ventana abierta tiene cogido su archivo: así solo hay una y se sabe cuál cerrar al actualizar."""
+        from agenda import window
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(window, "HOME", Path(d)), mock.patch.object(window.sys, "platform", "darwin"):
+            self.assertFalse(window.is_open())
+            held = window._hold()
+            self.assertEqual(window.is_open(), os.getpid())
+            self.assertIsNone(window._hold())
+            held.close()
+            self.assertFalse(window.is_open())
 
     def test_opening_twice(self):
         """Con la Agenda ya abierta, --open enseña la que hay en vez de fallar por el puerto."""

@@ -16,7 +16,7 @@ jobs:
           curl -fsSLo /tmp/python.pkg https://www.python.org/ftp/python/3.13.17/python-3.13.17-macos11.pkg
           pkgutil --check-signature /tmp/python.pkg | grep "Python Software Foundation"
           sudo installer -pkg /tmp/python.pkg -target /
-          /Library/Frameworks/Python.framework/Versions/3.13/bin/python3 -m pip install -q pyinstaller
+          /Library/Frameworks/Python.framework/Versions/3.13/bin/python3 -m pip install -q pyinstaller pyobjc-framework-WebKit==13.1 pyobjc-framework-UserNotifications==13.1
       - run: bash packaging/mac.sh /Library/Frameworks/Python.framework/Versions/3.13/bin/python3
       - run: mkdir salida && mv dist/Agenda-Mac.dmg salida/
       - uses: actions/upload-artifact@v4

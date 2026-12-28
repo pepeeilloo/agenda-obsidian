@@ -1,5 +1,6 @@
 """Instala la app de verdad y la usa: ajustes de antes, abrir dos veces y actualizarse. Solo para las máquinas de prueba.
 Uso: python packaging/probar.py <instalador> <instalador de una versión 9.9.9>"""
+import base64
 import functools
 import hashlib
 import http.server
@@ -71,11 +72,32 @@ srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(http.s
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 FEED = f"http://127.0.0.1:{srv.server_port}/"
 env = {**os.environ, "AGENDA_PRUEBA_ACTUALIZAR": FEED}
-OPEN = 1 if MAC else 2                 # en Windows, el servidor y la ventana
+OPEN = 2                               # el servidor y la ventana
+
+
+def js_mac(code, secs=50):
+    out, t0 = DATA / "prueba.json", time.time()
+    out.unlink(missing_ok=True)
+    (DATA / "prueba.tmp.js").write_text(code, encoding="utf-8")
+    (DATA / "prueba.tmp.js").replace(DATA / "prueba.js")
+    while time.time() - t0 < secs:
+        if out.exists():
+            r = json.loads(out.read_text(encoding="utf-8"))
+            if "value" in r:
+                return r["value"]
+            time.sleep(1)              # la página aún se está cargando
+            out.unlink()
+            (DATA / "prueba.js").write_text(code, encoding="utf-8")
+        time.sleep(0.2)
+    photo("fallo")
+    print(subprocess.run(["ps", "-axo", "pid,ppid,lstart,command"], capture_output=True, text=True).stdout[-6000:])
+    raise SystemExit(f"La ventana no responde a {code}\n{r if 'r' in locals() else ''}\n{(DATA / 'agenda.log').read_text(encoding='utf-8')}")
 
 
 def js(code):
-    """Pregunta a la página de la ventana de Windows."""
+    """Pregunta a la página de la ventana."""
+    if MAC:
+        return js_mac(code)
     for _ in range(100):
         r = subprocess.run(["node", str(Path(__file__).with_name("ventana.mjs")), code], capture_output=True, text=True, encoding="utf-8")
         if r.returncode == 0:
@@ -118,6 +140,12 @@ def until(test, what, secs=30):
 
 def photo(name):
     """Lo que se ve en la pantalla, para mirarlo en el registro."""
+    if MAC:
+        subprocess.run(["screencapture", "-x", "-t", "jpg", "/tmp/foto.jpg"], check=False)
+        subprocess.run(["sips", "-Z", "1100", "/tmp/foto.jpg"], check=False, stdout=subprocess.DEVNULL)
+        if Path("/tmp/foto.jpg").exists():
+            print(f"FOTO {name} " + base64.b64encode(Path("/tmp/foto.jpg").read_bytes()).decode())
+        return
     ps = ("Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[Windows.Forms.SystemInformation]::VirtualScreen; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; "
           "[Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size); $m=New-Object IO.MemoryStream; "
           "$i.Save($m,[Drawing.Imaging.ImageFormat]::Jpeg); [Convert]::ToBase64String($m.ToArray())")
@@ -154,8 +182,8 @@ assert call("/api/data").get("setup"), "no sale la bienvenida"
 page()
 if not MAC:
     launch()
-    until(lambda: js("DATA.setup") is True, "que la ventana enseñe la bienvenida")
-    photo("bienvenida")
+until(lambda: js("DATA.setup") is True, "que la ventana enseñe la bienvenida")
+photo("bienvenida")
 r = call("/api/setup", {"vault": "", "subjects": [{"name": "Física"}]})
 assert r.get("ok") and (home / "Agenda").is_dir(), r
 r = call("/api/add", {"text": "Mi primera tarea", "due": "2031-01-16"})
@@ -177,10 +205,12 @@ for d in (old, notes):
 (old / "repaso.json").write_text("{}", encoding="utf-8")
 
 print("Abrir")
-if not MAC:                            # quien actualiza desde Edge: la Agenda guarda lo que había en el navegador
-    subprocess.Popen([str(EXE), "--sin-ventana"], env=env)
-    version(WANT)
-    call("/api/prefs", {"keep": {"agenda.goal": "9", "agenda.welcomed3": "1", "otra": "x"}})
+# Quien actualiza desde el navegador: la Agenda guarda lo que había en él
+subprocess.Popen([str(EXE), "--sin-ventana"], env=env)
+version(WANT)
+if MAC:
+    shutil.rmtree(home / "Library/WebKit/io.github.pepeeilloo.agenda", ignore_errors=True)      # lo de la primera ventana de esta prueba
+call("/api/prefs", {"keep": {"agenda.goal": "9", "agenda.welcomed3": "1", "otra": "x"}})
 launch()
 version(WANT)
 d = call("/api/data")
@@ -231,6 +261,48 @@ if not MAC:
     assert js("localStorage['agenda.prueba']") == "sigue"
     print("  al cerrarla se apaga, y al volver recuerda lo suyo")
 
+if MAC:
+    print("Ventana propia")
+
+    def seen():
+        """Lo que el Mac sabe de la Agenda: sus programas con icono y la ventana."""
+        code = ("ObjC.import('AppKit'); const a = $.NSRunningApplication.runningApplicationsWithBundleIdentifier('io.github.pepeeilloo.agenda').js; "
+                "JSON.stringify(a.map(x => ({pid:x.processIdentifier, dock:x.activationPolicy == 0, front:x.active, hidden:x.hidden})))")
+        return json.loads(subprocess.run(["osascript", "-l", "JavaScript", "-e", code], capture_output=True, text=True, check=True).stdout)
+
+    until(lambda: js("DATA.tasks.length") == 2, "que la ventana enseñe las tareas")
+    assert js("[typeof agendaMac, document.title, localStorage['agenda.goal'], localStorage.otra ?? null]") == ["function", "Agenda", "9", None]
+    apps = seen()
+    assert len(apps) == 1 and apps[0]["dock"], apps
+    print("  un solo icono en el Dock", apps, js("[innerWidth, innerHeight, Notification.permission, navigator.userAgent]"))
+    photo("abierta")
+    subprocess.run(["osascript", "-e", 'tell application "Finder" to activate'], check=False)
+    time.sleep(2)
+    launch()
+    until(lambda: seen()[0]["front"], "que el icono traiga delante la ventana")
+    time.sleep(2)
+    assert copies() == OPEN and len(seen()) == 1, (copies(), seen())
+    subprocess.Popen([str(EXE)], env=env)      # aunque se arranque de otra forma
+    time.sleep(6)
+    assert copies() == OPEN, copies()
+    print("  una sola ventana, y el icono la trae delante")
+    js("setTimeout(() => { const a = document.createElement('a'); a.href = '/api/calendar.ics'; a.download = 'agenda.ics'; document.body.append(a); a.click(); })")
+    until(lambda: any("BEGIN:VCALENDAR" in p.read_text(encoding="utf-8") for p in DATA.glob("descarga-*")), "que descargue el calendario")
+    js("setTimeout(() => { location.href = 'https://example.com/' })")
+    js("void setTimeout(() => { window.open('https://example.org/', '_blank', 'noopener') })")
+    time.sleep(3)
+    assert js("location.href") == URL + "/", js("location.href")
+    print("  descarga el calendario y los enlaces salen fuera")
+    js("void new Notification('Prueba', {body:'Fin del bloque'})")
+    js("localStorage['agenda.prueba'] = 'sigue'")
+    time.sleep(2)
+    subprocess.run(["osascript", "-e", 'tell application id "io.github.pepeeilloo.agenda" to quit'], check=True)
+    until(lambda: copies() == 0, "que al salir se apague todo", 40)
+    launch()
+    version(WANT)
+    assert js("localStorage['agenda.prueba']") == "sigue"
+    print("  al salir se apaga, y al volver recuerda lo suyo")
+
 print("Actualizar")
 shutil.copy(new, feed / new.name)
 
@@ -258,10 +330,9 @@ time.sleep(4)
 assert copies() == OPEN, copies()
 assert not list(DATA.glob("actualizar-*")), list(DATA.iterdir())
 print("  actualizada, con sus tareas y ajustes")
-if not MAC:
-    assert js("[DATA.tasks.length, localStorage['agenda.prueba']]") == [2, "sigue"]
-    photo("actualizada")
-    print("  y vuelve con su ventana")
+assert js("[DATA.tasks.length, localStorage['agenda.prueba']]") == [2, "sigue"]
+photo("actualizada")
+print("  y vuelve con su ventana")
 if MAC:
     subprocess.run(["codesign", "--verify", "--deep", "--strict", "/Applications/Agenda.app"], check=True)
 else:
