@@ -131,11 +131,12 @@ def mac(dmg, tmp):
         shutil.rmtree(app, ignore_errors=True)
         shutil.move(old, app)          # se queda la que había
         raise
-    # Espera a que se apague esta Agenda, cierra su ventana si la tenía y abre la nueva igual que estaba
+    # Cierra la ventana si la había, espera a que se apague esta Agenda y abre la nueva igual que estaba.
+    # La ventana, primero: si arrancó ella este servidor, no termina de irse mientras siga abierta
     own = is_open()
-    subprocess.Popen(["/bin/sh", "-c", 'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; [ "$3" = 0 ] && exec /usr/bin/open -n "$2" --args "$4"; '
-                      'kill "$3"; while kill -0 "$3" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open -n "$2"',
-                      "sh", str(os.getpid()), str(app), str(own), QUIET], cwd="/", **detached())
+    subprocess.Popen(["/bin/sh", "-c", 'for p in $3 "$1"; do kill -0 "$p" 2>/dev/null && [ "$p" != "$1" ] && kill "$p"; '
+                      'while kill -0 "$p" 2>/dev/null; do sleep 0.2; done; done; exec /usr/bin/open -n "$2" ${4:+--args "$4"}',
+                      "sh", str(os.getpid()), str(app), str(own or ""), "" if own else QUIET], cwd="/", **detached())
 
 
 def windows(setup, _tmp):
